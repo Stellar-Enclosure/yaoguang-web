@@ -7,10 +7,15 @@ export const LOGIN_CALLBACK = '/auth/oidc/callback/:registrationId'
 export const POPUP_CALLBACK = '/auth/oidc/popup/:registrationId'
 export const STANDALONE_LOGIN = '/auth/standalone/:registrationId'
 
+const PLATFORM_KEY = 'yaoguang'
 const workspaces = ['yaoguang', 'yuheng'] as const
-type Registrations = Partial<Record<WorkspaceResource, readonly PublicOAuthRegistration[]>>
+interface WorkspaceRegistration extends PublicOAuthRegistration {
+  readonly embeddedPopupRedirectUri?: string
+}
+type Registrations = Partial<Record<WorkspaceResource, readonly WorkspaceRegistration[]>>
 interface OAuthConfig {
   readonly webOrigin: string
+  readonly embeddedOrigin?: string
   readonly activeResource: string
   readonly workspaces: Registrations
 }
@@ -34,6 +39,11 @@ function readConfig(text: string | undefined, base: string): OAuthConfig | undef
     if (origin.protocol !== 'https:' || origin.origin !== config.webOrigin || !Array.isArray(known.yaoguang)
       || !known.yaoguang.some(reg => reg.id === config.activeResource)
       || Object.keys(known).some(name => name !== 'yaoguang' && name !== 'yuheng')) throw invalid()
+    if (config.embeddedOrigin !== undefined) {
+      const portalOrigin = new URL(config.embeddedOrigin)
+      if (portalOrigin.origin !== config.embeddedOrigin || portalOrigin.protocol !== 'https:') throw invalid()
+    }
+    const embeddedPopupPath = (id: string) => `${config.embeddedOrigin}/auth/oidc/child-popup/${PLATFORM_KEY}/${encodeURIComponent(id)}`
     const resources = new Set<string>()
     const apiBases = new Set<string>()
     for (const workspace of workspaces) {
@@ -47,7 +57,9 @@ function readConfig(text: string | undefined, base: string): OAuthConfig | undef
         if (realms.has(realm) || reg.resource !== first.resource || reg.apiBaseUrl !== first.apiBaseUrl
           || reg.redirectUri !== config.webOrigin + base + callbackPath(LOGIN_CALLBACK, reg.id)
           || (reg.popupRedirectUri !== undefined
-            && reg.popupRedirectUri !== config.webOrigin + base + callbackPath(POPUP_CALLBACK, reg.id))) throw invalid()
+            && reg.popupRedirectUri !== config.webOrigin + base + callbackPath(POPUP_CALLBACK, reg.id))
+          || (reg.embeddedPopupRedirectUri !== undefined
+            && (!config.embeddedOrigin || reg.embeddedPopupRedirectUri !== embeddedPopupPath(reg.id)))) throw invalid()
         realms.add(realm)
       }
       const apiBase = first.apiBaseUrl.replace(/\/$/, '')
@@ -62,12 +74,24 @@ function readConfig(text: string | undefined, base: string): OAuthConfig | undef
 export function createWorkspaceAuth(text: string | undefined, base: string, browser: Runtime,
   options: Omit<PublicOAuthClientOptions, 'registrations' | 'activeResource'> = {}) {
   const config = readConfig(text, base)
+  const embedded = () => browser.__POWERED_BY_WUJIE__ === true || browser.$wujie?.props?.embedded === true
   const registrations = workspaces.flatMap(workspace => config?.workspaces[workspace] ?? [])
-  const client = config && createPublicOAuthClient({...options, registrations, activeResource: config.activeResource,
+  const useEmbeddedPortalPopup = Boolean(config?.embeddedOrigin && embedded() && browser.origin === config.embeddedOrigin)
+  const effectiveRegistrations = registrations.map(reg => {
+    const {embeddedPopupRedirectUri, ...baseReg} = reg
+    if (useEmbeddedPortalPopup && embeddedPopupRedirectUri && config?.embeddedOrigin) {
+      return {
+        ...baseReg,
+        redirectUri: `${config.embeddedOrigin}/auth/oidc/child-callback/${PLATFORM_KEY}/${encodeURIComponent(reg.id)}`,
+        popupRedirectUri: embeddedPopupRedirectUri,
+      }
+    }
+    return baseReg
+  })
+  const client = config && createPublicOAuthClient({...options, registrations: effectiveRegistrations, activeResource: config.activeResource,
     browserWindow: options.browserWindow ?? browser})
   let realm = registrations.find(reg => reg.id === config?.activeResource)
   let callback: {url: string; popup: boolean; result: Promise<string | undefined>} | undefined
-  const embedded = () => browser.__POWERED_BY_WUJIE__ === true || browser.$wujie?.props?.embedded === true
   const selection = (workspace: WorkspaceResource) => {
     if (!config) return undefined
     const hint = browser.$wujie?.props?.resourceContext
@@ -102,7 +126,11 @@ export function createWorkspaceAuth(text: string | undefined, base: string, brow
       login: async (returnTo: string, signal?: AbortSignal): Promise<boolean> => {
         const reg = selection(workspace)
         if (!client || !reg) throw invalid()
-        if (embedded() && browser.origin !== config?.webOrigin) throw new PublicOAuthError('POPUP_UNAVAILABLE')
+        if (embedded()) {
+          const allowedPopupOrigin = browser.origin === config?.webOrigin
+            || (config?.embeddedOrigin !== undefined && browser.origin === config.embeddedOrigin && Boolean(reg.embeddedPopupRedirectUri))
+          if (!allowedPopupOrigin) throw new PublicOAuthError('POPUP_UNAVAILABLE')
+        }
         client.selectResource(reg.id)
         realm = reg
         if (embedded()) {

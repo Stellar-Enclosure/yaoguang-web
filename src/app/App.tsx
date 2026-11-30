@@ -114,7 +114,7 @@ const router = createBrowserRouter([
   {path: '/login', element: <LoginPage />},
   {
     path: '/',
-    element: <RequireAuth><AdminLayout /></RequireAuth>,
+    element: <AdminLayout><RequireAuth><Outlet /></RequireAuth></AdminLayout>,
     errorElement: <Result status="error" title="页面加载失败" subTitle="请返回上一页或刷新。" />,
     children: [
       {index: true, element: <Navigate replace to="/knowledge" />},
@@ -134,7 +134,7 @@ const queryClient = new QueryClient({
         const status = (error as { status?: number }).status
         return failureCount < 2 && (status === 429 || status === undefined || status >= 500)
       },
-      staleTime: 5_000,
+      staleTime: 15_000,
       refetchOnWindowFocus: false,
     },
     mutations: { retry: false },
@@ -208,7 +208,7 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
             {path: '/login', element: <LoginPage />},
             {
               path: '/',
-              element: <RequireAuth><AdminLayout workbenchEmbedded /></RequireAuth>,
+              element: <AdminLayout workbenchEmbedded><RequireAuth><Outlet /></RequireAuth></AdminLayout>,
               children: [
                 {path: '__workbench/idle', element: null},
                 {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},

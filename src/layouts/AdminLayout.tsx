@@ -2,6 +2,7 @@ import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/rea
 import {resources} from '../permissions/resources'
 import {LogoutOutlined, ReadOutlined} from '@ant-design/icons'
 import {Badge, Space} from 'antd'
+import type {PropsWithChildren} from 'react'
 import {
     EnterpriseLayout,
     type EnterpriseLayoutConfig,
@@ -39,21 +40,24 @@ const navigation: readonly GatewayNavItem[] = [
   },
 ]
 
-export const AdminLayout = ({ workbenchEmbedded = false }: { readonly workbenchEmbedded?: boolean } = {}) => {
+export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChildren<{readonly workbenchEmbedded?: boolean}> = {}) => {
   const navigate = useNavigate()
   const auth = useAuth()
   const permission = usePermission(auth.authorization?.snapshot ?? null, auth.authorization?.binding ?? null)
+  const content = children ?? <Outlet />
 
   if (workbenchEmbedded) {
     return (
       <div className="yaoguang-workbench-outlet" style={{ width: '100%', minWidth: 0 }}>
-        <Outlet />
+        {content}
       </div>
     )
   }
 
   const embedded = (window as WujieRuntimeWindow).$wujie?.props?.embedded === true
-  const items: EnterpriseNavigationItem[] = filterNavigation(navigation, Object.fromEntries(resources.map(resource => [resource.key, permission.allows('requirement' in resource ? resource.requirement : {access: resource.access})])))
+  const items: EnterpriseNavigationItem[] = auth.authorization
+    ? filterNavigation(navigation, Object.fromEntries(resources.map(resource => [resource.key, permission.allows('requirement' in resource ? resource.requirement : {access: resource.access})])))
+    : []
 
   const config: EnterpriseLayoutConfig = {
     platformName: 'Yaoguang Admin',
@@ -92,7 +96,7 @@ export const AdminLayout = ({ workbenchEmbedded = false }: { readonly workbenchE
 
   return (
     <EnterpriseLayout config={layoutConfig}>
-      <Outlet />
+      {content}
     </EnterpriseLayout>
   )
 }

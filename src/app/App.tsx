@@ -136,6 +136,7 @@ const queryClient = new QueryClient({
       },
       staleTime: 15_000,
       refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
     mutations: { retry: false },
   },
@@ -158,14 +159,14 @@ const YaoguangWorkbenchBridge = ({workbenchHost}: {readonly workbenchHost: Workb
   }, [auth.authorization])
 
   const status = useMemo(() => {
-    if (auth.loading) return 'authorizing' as const
+    if (auth.loading || auth.permissionExpired) return 'authorizing' as const
     if (auth.error) return 'failed' as const
     if (!auth.authorization) return 'denied' as const
     const {snapshot, binding} = auth.authorization
     return allowsSnapshotRequirement(snapshot, binding, appConsoleRequirement)
       ? ('ready' as const)
       : ('denied' as const)
-  }, [auth.authorization, auth.error, auth.loading])
+  }, [auth.authorization, auth.error, auth.loading, auth.permissionExpired])
 
   const handlePresent = useCallback(async (presentation: Parameters<
     NonNullable<Parameters<typeof EmbeddedWorkbench>[0]['onPresent']>

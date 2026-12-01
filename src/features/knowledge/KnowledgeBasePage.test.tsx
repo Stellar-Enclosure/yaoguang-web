@@ -2,7 +2,7 @@ vi.mock('../../permissions/FieldCatalog', () => ({useWritableFields: () => true,
 import {authorizationFixture} from '../../test/permissionFixtures'
 import {EmbeddedWorkbench, type WorkbenchHost, type WorkbenchPort} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react'
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react'
 import {MemoryRouter, Route, Routes} from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {GatewayApiError} from '../../api/client'
@@ -12,7 +12,7 @@ import {WikiPage} from '../wiki/WikiPage'
 import {KnowledgeBasePage} from './KnowledgeBasePage'
 
 // 原业务Spec §12.1「KB 工作区」+ §12.2 + §12.3 的 UI state 表 + TEST-010：
-// tabs=documents/wiki/ask/jobs/settings；上传走 FormData；任务轮询终态即停；
+// tabs=documents/wiki/ask/jobs/settings；上传走 FormData；处理任务按需刷新；
 // 403 清缓存、409 保留编辑、reader 只读、settings 仅 owner；员工不需要 yuheng:read。
 
 const KB_ID = '71001'
@@ -219,6 +219,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -514,44 +515,37 @@ describe('KnowledgeBasePage answer panel (TEST-010)', () => {
   })
 })
 
-describe('KnowledgeBasePage job polling (TEST-010)', () => {
-  it('stops polling once every visible job is terminal', async () => {
+describe('KnowledgeBasePage task refresh (TEST-010)', () => {
+  it('keeps active tasks and their details idle until refreshed explicitly', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true})
     grantEmployee('yuheng:knowledge:write')
-    knowledge.jobs.mockResolvedValue({
-      items: [jobFixture({status: 'SUCCEEDED', stage: 'DONE'})],
+    const running = jobFixture({status: 'RUNNING', stage: 'EMBED'})
+    const completed = jobFixture({status: 'SUCCEEDED', stage: 'DONE'})
+    knowledge.jobs.mockResolvedValueOnce({items: [running], page: 1, size: 20, total: 1}).mockResolvedValue({
+      items: [completed],
       page: 1,
       size: 20,
       total: 1,
     })
+    knowledge.job.mockResolvedValueOnce(running).mockResolvedValue(completed)
     renderPage()
     await openWorkspace()
     await openTab('处理任务')
 
-    await screen.findByText('服务手册.md')
-    const initialCalls = knowledge.jobs.mock.calls.length
-    expect(screen.getByText('轮询开启')).toBeInTheDocument()
+    fireEvent.click(await screen.findByText('EMBED'))
+    await waitFor(() => expect(screen.getAllByText('EMBED')).toHaveLength(2))
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    expect(knowledge.jobs).toHaveBeenCalledTimes(1)
+    expect(knowledge.job).toHaveBeenCalledTimes(1)
 
-    await new Promise((resolve) => setTimeout(resolve, 2_400))
-    expect(knowledge.jobs.mock.calls.length).toBe(initialCalls)
-  })
+    fireEvent.click(screen.getByRole('button', {name: '刷新任务'}))
+    expect(await screen.findByText('DONE')).toBeInTheDocument()
+    expect(knowledge.job).toHaveBeenCalledTimes(1)
 
-  it('keeps polling while an active job is visible and shows its stage', async () => {
-    grantEmployee('yuheng:knowledge:write')
-    knowledge.jobs.mockResolvedValue({
-      items: [jobFixture({status: 'RUNNING', stage: 'EMBED'})],
-      page: 1,
-      size: 20,
-      total: 1,
-    })
-    renderPage()
-    await openWorkspace()
-    await openTab('处理任务')
-
-    await screen.findByText('EMBED')
-    const initialCalls = knowledge.jobs.mock.calls.length
-    await waitFor(() => expect(knowledge.jobs.mock.calls.length).toBeGreaterThan(initialCalls), {
-      timeout: 4_000,
-    })
+    fireEvent.click(screen.getByRole('button', {name: '刷新进度'}))
+    await waitFor(() => expect(screen.getAllByText('DONE')).toHaveLength(2))
+    expect(knowledge.jobs).toHaveBeenCalledTimes(2)
+    expect(knowledge.job).toHaveBeenCalledTimes(2)
   })
 
   it('restricts manual retry to failed jobs and to writers', async () => {

@@ -1,53 +1,26 @@
 import {useWritableFields} from '../../permissions/FieldCatalog'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {Alert, Button, Descriptions, Select, Space, Table, Tag} from 'antd'
-import {useEffect, useState} from 'react'
-import {
-  activeKnowledgeJobStatuses,
-  isTerminalKnowledgeJob,
-  knowledgeApi,
-  knowledgeJobStatusValues,
-  type KnowledgeJob,
-} from '../../api/knowledge'
+import {Alert, Button, Descriptions, Select, Space, Table} from 'antd'
+import {useState} from 'react'
+import {knowledgeApi, knowledgeJobStatusValues, type KnowledgeJob} from '../../api/knowledge'
 import {GatewayApiError} from '../../api/client'
 import {useCapability} from '../../app/capabilities'
 import {LoadingBlock, QueryFailure} from '../../components/QueryState'
-
-const hasActiveJob = (jobs: readonly KnowledgeJob[] | undefined): boolean =>
-  (jobs ?? []).some((job) =>
-    activeKnowledgeJobStatuses.some((active) => active === job.status),
-  )
-
-// 页签不可见时组件不挂载；页面切到后台时停止轮询；终态任务同样停止（原业务Spec §12.2）。
-const useDocumentVisible = (): boolean => {
-  const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden')
-  useEffect(() => {
-    const onChange = () => setVisible(document.visibilityState !== 'hidden')
-    document.addEventListener('visibilitychange', onChange)
-    return () => document.removeEventListener('visibilitychange', onChange)
-  }, [])
-  return visible
-}
 
 export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
   const queryClient = useQueryClient()
   const retryFields = useWritableFields('KnowledgeRetryCommandDTO')
   const canRetry = useCapability('yaoguang.button.KnowledgeJobsPanel.canRetry') && retryFields
-  const visible = useDocumentVisible()
   const [status, setStatus] = useState<string>()
   const [selectedJobId, setSelectedJobId] = useState<string>()
   const jobs = useQuery({
     queryKey: ['knowledge', kbId, 'jobs', {status}],
     queryFn: ({signal}) => knowledgeApi.jobs(kbId, {status}, signal),
-    refetchInterval: (query) =>
-      visible && hasActiveJob(query.state.data?.items) ? 2_000 : false,
   })
   const job = useQuery({
     queryKey: ['job', selectedJobId],
     queryFn: ({signal}) => knowledgeApi.job(selectedJobId!, signal),
     enabled: Boolean(selectedJobId),
-    refetchInterval: (query) =>
-      visible && query.state.data && !isTerminalKnowledgeJob(query.state.data.status) ? 2_000 : false,
   })
   const retry = useMutation({
     mutationFn: (target: KnowledgeJob) => knowledgeApi.retryJob(target.id, target.revision),
@@ -78,8 +51,7 @@ export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
           onChange={setStatus}
           options={knowledgeJobStatusValues.map((value) => ({value, label: value}))}
         />
-        <Button onClick={() => void jobs.refetch()}>刷新任务</Button>
-        <Tag>{visible ? '轮询开启' : '页面不可见，轮询已停止'}</Tag>
+        <Button aria-label="刷新任务" loading={jobs.isFetching} onClick={() => void jobs.refetch()}>刷新任务</Button>
       </Space>
       {retry.isError && (
         <Alert
@@ -124,6 +96,7 @@ export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
       {selectedJobId && (
         <Descriptions
           title="任务进度"
+          extra={<Button aria-label="刷新进度" loading={job.isFetching} onClick={() => void job.refetch()}>刷新进度</Button>}
           bordered
           size="small"
           column={2}

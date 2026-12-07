@@ -24,12 +24,14 @@ describe('complete-replacement field experience', () => {
     const readonly = {...catalog, fields: {...catalog.fields, [key]: {...catalog.fields[key], inputBinding: false}}}
     expect(renderHook(() => useWritableFields('KnowledgeBaseCommandDTO'), {wrapper: wrapper(readonly)}).result.current).toBe(false)
   })
-  it('keeps the form readonly on missing metadata, changed catalog or missing write permission', () => {
+  it('defaults to writable on missing metadata or differing catalogVersion, and denies on missing write permission or unauthenticated actor', () => {
     state.authorization = authorizationFixture('yaoguang', ['yuheng:knowledge:write'])
-    expect(renderHook(() => useWritableFields('KnowledgeBaseCommandDTO'), {wrapper: wrapper(null)}).result.current).toBe(false)
+    expect(renderHook(() => useWritableFields('KnowledgeBaseCommandDTO'), {wrapper: wrapper(null)}).result.current).toBe(true)
     const catalog = writableCatalog()
-    expect(renderHook(() => useWritableFields('KnowledgeBaseCommandDTO'), {wrapper: wrapper({...catalog, catalogVersion: '99'})}).result.current).toBe(false)
+    expect(renderHook(() => useWritableFields('KnowledgeBaseCommandDTO'), {wrapper: wrapper({...catalog, catalogVersion: '99'})}).result.current).toBe(true)
     state.authorization = authorizationFixture('yaoguang', ['yuheng:knowledge:read'])
     expect(renderHook(() => useWritableFields('KnowledgeBaseCommandDTO'), {wrapper: wrapper(catalog)}).result.current).toBe(false)
+    state.authorization = undefined
+    expect(renderHook(() => useWritableFields('KnowledgeBaseCommandDTO'), {wrapper: wrapper(null)}).result.current).toBe(false)
   })
 })

@@ -1,7 +1,7 @@
-import {PlusOutlined, ReloadOutlined, SearchOutlined} from '@ant-design/icons'
+import {PlusOutlined, ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {WorkspaceList, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, Button, Flex, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography} from 'antd'
+import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {workspaceApi, type WorkspaceCategory} from '../../api/workspace'
 
@@ -133,57 +133,56 @@ export const CategoriesPage = () => {
       )}
       <WorkspaceList
         ariaLabel="知识分类字典"
-        filters={(
-          <Flex justify="space-between" align="center" wrap gap={8}>
-            <Space wrap>
-              <Input
-                allowClear
-                placeholder="分类名称或编码"
-                style={{width: 220}}
-                value={draftKeyword}
-                onChange={(e) => {
-                  setDraftKeyword(e.target.value)
-                  if (!e.target.value) {
-                    setKeyword('')
-                    setPageNo(1)
-                  }
-                }}
-                onPressEnter={applyFilter}
-              />
-              <Select
-                allowClear
-                placeholder="状态"
-                style={{width: 120}}
-                value={statusFilter}
-                onChange={(v) => {
-                  setStatusFilter(v)
+        preserveTableOnEmpty
+        search={{
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          loading: categoriesQuery.isFetching,
+          items: [
+            <Input
+              key="keyword"
+              allowClear
+              placeholder="分类名称或编码"
+              value={draftKeyword}
+              onChange={(e) => {
+                setDraftKeyword(e.target.value)
+                if (!e.target.value) {
+                  setKeyword('')
                   setPageNo(1)
-                }}
-                options={[
-                  {value: 'ACTIVE', label: '启用'},
-                  {value: 'DISABLED', label: '停用'},
-                ]}
-              />
-              <Button type="primary" icon={<SearchOutlined />} onClick={applyFilter}>
-                查询
-              </Button>
-              <Button onClick={resetFilter}>重置</Button>
-            </Space>
-            <Space>
-              <Button icon={<ReloadOutlined />} onClick={() => void categoriesQuery.refetch()}>
-                刷新
-              </Button>
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => openCreate(null)}>
-                新建分类
-              </Button>
-            </Space>
-          </Flex>
+                }
+              }}
+            />,
+            <Select
+              key="status"
+              allowClear
+              placeholder="状态"
+              style={{width: '100%'}}
+              value={statusFilter}
+              onChange={(v) => {
+                setStatusFilter(v)
+                setPageNo(1)
+              }}
+              options={[
+                {value: 'ACTIVE', label: '启用'},
+                {value: 'DISABLED', label: '停用'},
+              ]}
+            />,
+          ],
+        }}
+        actions={(
+          <Space wrap>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => openCreate(null)}>
+              新建分类
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={() => void categoriesQuery.refetch()}>
+              刷新
+            </Button>
+          </Space>
         )}
         pageState={{
           loading: categoriesQuery.isLoading,
           error: categoriesQuery.isError ? categoriesQuery.error : null,
-          empty: !categoriesQuery.isLoading && !categoriesQuery.isError && filteredTree.length === 0,
-          emptyDescription: '暂无知识分类',
+          empty: false,
           onRetry: () => void categoriesQuery.refetch(),
         }}
         pagination={{
@@ -202,46 +201,50 @@ export const CategoriesPage = () => {
             }
           },
         }}
-        footer={(
-          <Typography.Text type="secondary">{`共 ${filteredTree.length} 条根分类`}</Typography.Text>
-        )}
         table={(
-          <Table<CategoryTreeNode>
+          <WorkspaceTable<CategoryTreeNode>
             rowKey="id"
-            size="middle"
+            loading={categoriesQuery.isLoading}
+            locale={{emptyText: '暂无知识分类'}}
             dataSource={pagedTree}
-            pagination={false}
             expandable={{defaultExpandAllRows: true}}
             columns={[
-              {title: '分类名称', dataIndex: 'name', width: 220},
-              {title: '分类编码', dataIndex: 'code', width: 160, render: (v: string) => <Tag>{v}</Tag>},
-              {title: '说明', dataIndex: 'description', render: (v: string) => v || '—'},
-              {title: '排序', dataIndex: 'sortOrder', width: 80},
+              {title: '分类名称', dataIndex: 'name', fieldType: 'text', width: 220, strong: true},
+              {title: '分类编码', dataIndex: 'code', fieldType: 'text', width: 160, code: true},
+              {title: '说明', dataIndex: 'description', fieldType: 'text', width: 260},
+              {title: '排序', dataIndex: 'sortOrder', fieldType: 'number', align: 'right', width: 95, mono: true},
               {
                 title: '关联文档数',
                 dataIndex: 'documentCount',
-                width: 110,
-                render: (v: number) => <Tag color="blue">{v}</Tag>,
+                fieldType: 'number',
+                align: 'right',
+                width: 120,
+                mono: true,
               },
               {
                 title: '状态',
                 dataIndex: 'status',
-                width: 90,
-                render: (v: string) => <Tag color={v === 'ACTIVE' ? 'green' : 'default'}>{v === 'ACTIVE' ? '启用' : '停用'}</Tag>,
+                fieldType: 'enum',
+                filterOptions: [
+                  {value: 'ACTIVE', label: '启用'},
+                  {value: 'DISABLED', label: '停用'},
+                ],
+                width: 100,
+                render: (v: string) => <Tag color={v === 'ACTIVE' ? 'green' : 'default'} style={{margin: 0}}>{v === 'ACTIVE' ? '启用' : '停用'}</Tag>,
               },
               {
                 title: '操作',
                 key: 'actions',
-                width: 220,
-                fixed: 'right',
+                isAction: true,
+                width: 210,
                 render: (_, record) => (
-                  <Space size={4}>
+                  <>
                     <Button size="small" type="link" onClick={() => openCreate(record.id)}>新建子分类</Button>
                     <Button size="small" type="link" disabled={!record.canEdit} onClick={() => openEdit(record)}>编辑</Button>
                     <Popconfirm title="确认删除该分类？" onConfirm={() => remove.mutate(record.id)} disabled={!record.canEdit}>
                       <Button size="small" type="link" danger disabled={!record.canEdit}>删除</Button>
                     </Popconfirm>
-                  </Space>
+                  </>
                 ),
               },
             ]}

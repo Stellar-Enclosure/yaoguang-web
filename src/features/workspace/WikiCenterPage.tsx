@@ -1,7 +1,7 @@
-import {PlusOutlined, ReloadOutlined, SearchOutlined} from '@ant-design/icons'
+import {PlusOutlined, ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {WorkspaceList, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, Button, Card, Empty, Flex, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Typography} from 'antd'
+import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {Alert, Button, Card, Empty, Form, Input, Modal, Select, Space, Tabs, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {Link, useNavigate} from 'react-router-dom'
 import {wikiApi} from '../../api/wiki'
@@ -67,47 +67,59 @@ export const WikiCenterPage = () => {
     setPageNo(1)
   }
 
-  const filterBar = (
-    <Flex justify="space-between" align="center" wrap gap={8}>
-      <Space wrap>
-        <Select
-          style={{width: 220}}
-          placeholder="选择知识库"
-          value={effectiveKbId}
-          onChange={(v) => {
-            setSelectedKbId(v)
+  const searchConfig = {
+    onSearch: applyFilter,
+    onReset: resetFilter,
+    loading: pagesQuery.isFetching,
+    items: [
+      <Select
+        key="kb"
+        style={{width: '100%'}}
+        placeholder="选择知识库"
+        value={effectiveKbId}
+        onChange={(v) => {
+          setSelectedKbId(v)
+          setPageNo(1)
+        }}
+        options={kbItems.map((kb) => ({value: kb.id, label: kb.name}))}
+      />,
+      <Input
+        key="search"
+        allowClear
+        placeholder="标题或 slug"
+        value={draftSearch}
+        onChange={(e) => {
+          setDraftSearch(e.target.value)
+          if (!e.target.value) {
+            setSearch('')
             setPageNo(1)
-          }}
-          options={kbItems.map((kb) => ({value: kb.id, label: kb.name}))}
-        />
-        <Input
-          allowClear
-          placeholder="标题或 slug"
-          style={{width: 220}}
-          value={draftSearch}
-          onChange={(e) => {
-            setDraftSearch(e.target.value)
-            if (!e.target.value) {
-              setSearch('')
-              setPageNo(1)
-            }
-          }}
-          onPressEnter={applyFilter}
-        />
-        <Button type="primary" icon={<SearchOutlined />} onClick={applyFilter}>
-          查询
-        </Button>
-        <Button onClick={resetFilter}>重置</Button>
-      </Space>
-      <Space>
-        <Button icon={<ReloadOutlined />} disabled={!effectiveKbId} onClick={() => void pagesQuery.refetch()}>
-          刷新
-        </Button>
+          }
+        }}
+      />,
+    ],
+  }
+
+  const actionRow = (
+    <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: 8}}>
+      <Space wrap>
         <Button type="primary" icon={<PlusOutlined />} disabled={!effectiveKbId} onClick={() => setCreateOpen(true)}>
           新建 Wiki
         </Button>
+        <Button icon={<ReloadOutlined />} disabled={!effectiveKbId} onClick={() => void pagesQuery.refetch()}>
+          刷新
+        </Button>
       </Space>
-    </Flex>
+      <Tabs
+        size="small"
+        activeKey={activeTab}
+        onChange={(k) => setActiveTab(k as 'list' | 'graph')}
+        style={{marginBottom: -14}}
+        items={[
+          {key: 'list', label: `Wiki 页面 (${allPages.length})`},
+          {key: 'graph', label: '知识双链图谱'},
+        ]}
+      />
+    </div>
   )
 
   return (
@@ -117,24 +129,13 @@ export const WikiCenterPage = () => {
       {activeTab === 'list' ? (
         <WorkspaceList
           ariaLabel="Wiki 与知识图谱"
-          filters={filterBar}
-          toolbar={(
-            <Tabs
-              size="small"
-              activeKey={activeTab}
-              onChange={(k) => setActiveTab(k as 'list' | 'graph')}
-              style={{marginBottom: -12}}
-              items={[
-                {key: 'list', label: `Wiki 页面 (${allPages.length})`},
-                {key: 'graph', label: '知识双链图谱'},
-              ]}
-            />
-          )}
+          preserveTableOnEmpty
+          search={searchConfig}
+          actions={actionRow}
           pageState={{
             loading: kbsQuery.isLoading || (Boolean(effectiveKbId) && pagesQuery.isLoading),
             error: pagesQuery.isError ? pagesQuery.error : null,
-            empty: !kbsQuery.isLoading && !pagesQuery.isLoading && (!effectiveKbId || allPages.length === 0),
-            emptyDescription: !effectiveKbId ? '暂无可访问的知识库' : '暂无 Wiki 页面',
+            empty: false,
             onRetry: () => void pagesQuery.refetch(),
           }}
           pagination={{
@@ -153,39 +154,50 @@ export const WikiCenterPage = () => {
               }
             },
           }}
-          footer={(
-            <Typography.Text type="secondary">{`共 ${allPages.length} 条`}</Typography.Text>
-          )}
           table={(
-            <Table
+            <WorkspaceTable
               rowKey="id"
-              size="middle"
+              loading={kbsQuery.isLoading || (Boolean(effectiveKbId) && pagesQuery.isLoading)}
+              locale={{emptyText: !effectiveKbId ? '暂无可访问的知识库' : '暂无 Wiki 页面'}}
               dataSource={[...pagedPages]}
-              pagination={false}
               columns={[
                 {
                   title: '标题',
                   dataIndex: 'title',
+                  fieldType: 'text',
+                  width: 280,
                   render: (v: string, r) => <Link to={`/knowledge/${effectiveKbId}/wiki/${r.id}`}>{v}</Link>,
                 },
-                {title: '逻辑地址 (slug)', dataIndex: 'slug', width: 220},
+                {title: '逻辑地址 (slug)', dataIndex: 'slug', fieldType: 'text', width: 220, mono: true},
                 {
                   title: '发布状态',
                   dataIndex: 'publicationStatus',
-                  width: 120,
-                  render: (v: string | null) => <Tag color={v === 'PUBLISHED' ? 'green' : 'default'}>{v ?? 'DRAFT'}</Tag>,
+                  fieldType: 'enum',
+                  filterOptions: [
+                    {value: 'PUBLISHED', label: 'PUBLISHED'},
+                    {value: 'DRAFT', label: 'DRAFT'},
+                  ],
+                  filterValue: (r) => r.publicationStatus ?? 'DRAFT',
+                  width: 130,
+                  render: (v: string | null) => <Tag color={v === 'PUBLISHED' ? 'green' : 'default'} style={{margin: 0}}>{v ?? 'DRAFT'}</Tag>,
                 },
                 {
                   title: '来源状态',
                   dataIndex: 'stale',
-                  width: 120,
-                  render: (v: boolean) => (v ? <Tag color="orange">来源已变化</Tag> : <Tag color="blue">来源有效</Tag>),
+                  fieldType: 'enum',
+                  filterOptions: [
+                    {value: 'true', label: '来源已变化'},
+                    {value: 'false', label: '来源有效'},
+                  ],
+                  filterValue: (r) => String(Boolean(r.stale)),
+                  width: 130,
+                  render: (v: boolean) => (v ? <Tag color="orange" style={{margin: 0}}>来源已变化</Tag> : <Tag color="blue" style={{margin: 0}}>来源有效</Tag>),
                 },
                 {
                   title: '操作',
                   key: 'actions',
+                  isAction: true,
                   width: 120,
-                  fixed: 'right',
                   render: (_, r) => (
                     <Button size="small" type="link" onClick={() => navigate(`/knowledge/${effectiveKbId}/wiki/${r.id}`)}>
                       查看/编辑
@@ -198,17 +210,8 @@ export const WikiCenterPage = () => {
         />
       ) : (
         <div style={{flex: '1 1 0%', display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0}}>
-          <Card size="small">{filterBar}</Card>
+          <Card size="small">{actionRow}</Card>
           <Card size="small" style={{flex: '1 1 0%', minHeight: 0, overflow: 'auto'}}>
-            <Tabs
-              size="small"
-              activeKey={activeTab}
-              onChange={(k) => setActiveTab(k as 'list' | 'graph')}
-              items={[
-                {key: 'list', label: `Wiki 页面 (${allPages.length})`},
-                {key: 'graph', label: '知识双链图谱'},
-              ]}
-            />
             {!effectiveKbId ? <Empty description="暂无可访问的知识库" /> : <WikiGraphPanel kbId={effectiveKbId} />}
           </Card>
         </div>

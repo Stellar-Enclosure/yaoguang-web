@@ -1,7 +1,7 @@
-import {PlusOutlined, ReloadOutlined, SearchOutlined} from '@ant-design/icons'
+import {PlusOutlined, ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {WorkspaceList, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, AutoComplete, Button, Flex, Form, Input, Modal, Select, Space, Table, Tag, Typography} from 'antd'
+import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {Alert, AutoComplete, Button, Form, Input, Modal, Select, Space, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {knowledgeEgressPolicyValues} from '../../api/knowledge'
@@ -131,62 +131,61 @@ export const KnowledgeBasesPage = () => {
       {!embedded && <Typography.Title level={4} style={{marginTop: 0, marginBottom: 12}}>知识库工作区</Typography.Title>}
       <WorkspaceList
         ariaLabel="知识库工作区"
-        filters={(
-          <Flex justify="space-between" align="center" wrap gap={8}>
-            <Space wrap>
-              <Input
-                allowClear
-                placeholder="知识库名称"
-                aria-label="知识库名称"
-                style={{width: 220}}
-                value={draftSearch}
-                onChange={(e) => {
-                  const v = e.target.value
-                  setDraftSearch(v)
-                  if (!v) {
-                    setSearch('')
-                    setPageNo(1)
-                  }
-                }}
-                onPressEnter={applyFilter}
-              />
-              <Select
-                allowClear
-                placeholder="数据可见策略"
-                style={{width: 160}}
-                value={visibilityFilter}
-                onChange={(v) => {
-                  setVisibilityFilter(v)
+        preserveTableOnEmpty
+        search={{
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          loading: bases.isFetching,
+          items: [
+            <Input
+              key="name"
+              allowClear
+              placeholder="知识库名称"
+              aria-label="知识库名称"
+              value={draftSearch}
+              onChange={(e) => {
+                const v = e.target.value
+                setDraftSearch(v)
+                if (!v) {
+                  setSearch('')
                   setPageNo(1)
-                }}
-                options={[...VISIBILITY_OPTIONS]}
-              />
-              <Button type="primary" icon={<SearchOutlined />} onClick={applyFilter}>
-                查询
-              </Button>
-              <Button onClick={resetFilter}>重置</Button>
-            </Space>
-            <Space>
-              <Button icon={<ReloadOutlined />} onClick={() => void bases.refetch()}>
-                刷新
-              </Button>
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                disabled={!canCreate}
-                title={canCreate ? undefined : '当前账号缺少 yuheng:knowledge:write 能力'}
-                onClick={() => setOpen(true)}
-              >
-                新建知识库
-              </Button>
-            </Space>
-          </Flex>
+                }
+              }}
+            />,
+            <Select
+              key="visibility"
+              allowClear
+              placeholder="数据可见策略"
+              style={{width: '100%'}}
+              value={visibilityFilter}
+              onChange={(v) => {
+                setVisibilityFilter(v)
+                setPageNo(1)
+              }}
+              options={[...VISIBILITY_OPTIONS]}
+            />,
+          ],
+        }}
+        actions={(
+          <Space wrap>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              disabled={!canCreate}
+              title={canCreate ? undefined : '当前账号缺少 yuheng:knowledge:write 能力'}
+              onClick={() => setOpen(true)}
+            >
+              新建知识库
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={() => void bases.refetch()}>
+              刷新
+            </Button>
+          </Space>
         )}
         pageState={{
           loading: bases.isLoading,
           error: bases.isError ? bases.error : null,
-          empty: !bases.isLoading && !bases.isError && filteredItems.length === 0,
-          emptyDescription: '暂无知识库',
+          empty: false,
           onRetry: () => void bases.refetch(),
         }}
         pagination={{
@@ -198,83 +197,110 @@ export const KnowledgeBasesPage = () => {
           pageSizeOptions: [10, 20, 50],
           onChange: onPageChange,
         }}
-        footer={(
-          <Typography.Text type="secondary">{`共 ${filteredItems.length} 条`}</Typography.Text>
-        )}
         table={(
-          <Table<WorkspaceKnowledgeBase>
+          <WorkspaceTable<WorkspaceKnowledgeBase>
             rowKey="id"
-            size="middle"
+            loading={bases.isLoading}
+            locale={{emptyText: '暂无知识库'}}
             dataSource={[...pagedItems]}
-            pagination={false}
             columns={[
               {
                 title: '知识库名称',
                 dataIndex: 'name',
-                width: 260,
+                fieldType: 'text',
+                width: 240,
                 render: (_, record) => (
-                  <Space orientation="vertical" size={0}>
-                    <Typography.Link strong onClick={() => navigate(`/knowledge/${record.id}`)}>
-                      {record.name}
-                    </Typography.Link>
-                    {record.description && (
-                      <Typography.Text type="secondary" ellipsis style={{fontSize: 12, maxWidth: 240}}>
-                        {record.description}
-                      </Typography.Text>
-                    )}
-                  </Space>
+                  <Typography.Link strong onClick={() => navigate(`/knowledge/${record.id}`)}>
+                    {record.name}
+                  </Typography.Link>
                 ),
               },
               {
                 title: '数据可见策略',
                 dataIndex: 'visibility',
+                fieldType: 'enum',
+                filterOptions: [...VISIBILITY_OPTIONS],
                 width: 150,
                 render: (v: KbVisibility) => {
                   const cfg = VISIBILITY_LABELS[v] ?? VISIBILITY_LABELS.PRIVATE
-                  return <Tag color={cfg.color}>{cfg.label}</Tag>
+                  return <Tag color={cfg.color} style={{margin: 0}}>{cfg.label}</Tag>
                 },
               },
               {
                 title: '我的权限',
                 dataIndex: 'effectiveRole',
-                width: 110,
-                render: (v: string) => <Tag color={v === 'MANAGER' ? 'gold' : v === 'EDITOR' ? 'blue' : 'default'}>{v}</Tag>,
+                fieldType: 'enum',
+                filterOptions: [
+                  {value: 'MANAGER', label: 'MANAGER'},
+                  {value: 'EDITOR', label: 'EDITOR'},
+                  {value: 'VIEWER', label: 'VIEWER'},
+                ],
+                width: 120,
+                render: (v: string) => <Tag color={v === 'MANAGER' ? 'gold' : v === 'EDITOR' ? 'blue' : 'default'} style={{margin: 0}}>{v}</Tag>,
               },
               {
-                title: '目录 / 文档 / 分块',
-                width: 190,
-                render: (_, r) => (
-                  <Space size={4}>
-                    <Tag>{`${r.folderCount} 目录`}</Tag>
-                    <Tag color="blue">{`${r.documentCount} 篇`}</Tag>
-                    <Tag color="cyan">{`${r.chunkCount} 块`}</Tag>
-                  </Space>
-                ),
+                title: '目录数',
+                dataIndex: 'folderCount',
+                fieldType: 'number',
+                align: 'right',
+                width: 105,
+                mono: true,
               },
               {
-                title: '模型配置',
-                width: 240,
-                render: (_, r) => (
-                  <Space orientation="vertical" size={0}>
-                    <Typography.Text style={{fontSize: 12}}>{`向量：${r.embeddingModel}${r.dimensions ? ` (${r.dimensions}维)` : ''}`}</Typography.Text>
-                    <Typography.Text type="secondary" style={{fontSize: 12}}>{`对话：${r.chatModel} · ${r.egressPolicy}`}</Typography.Text>
-                  </Space>
-                ),
+                title: '文档数',
+                dataIndex: 'documentCount',
+                fieldType: 'number',
+                align: 'right',
+                width: 105,
+                mono: true,
+              },
+              {
+                title: '分块数',
+                dataIndex: 'chunkCount',
+                fieldType: 'number',
+                align: 'right',
+                width: 105,
+                mono: true,
+              },
+              {
+                title: '向量模型',
+                dataIndex: 'embeddingModel',
+                fieldType: 'text',
+                width: 160,
+                mono: true,
+                render: (_, r) => `${r.embeddingModel}${r.dimensions ? ` (${r.dimensions}维)` : ''}`,
+              },
+              {
+                title: '对话模型',
+                dataIndex: 'chatModel',
+                fieldType: 'text',
+                width: 160,
+                mono: true,
+              },
+              {
+                title: '出域策略',
+                dataIndex: 'egressPolicy',
+                fieldType: 'enum',
+                filterOptions: [
+                  {value: 'CLOUD_ALLOWED', label: 'CLOUD_ALLOWED'},
+                  {value: 'LOCAL_ONLY', label: 'LOCAL_ONLY'},
+                ],
+                width: 140,
               },
               {
                 title: '操作',
                 key: 'actions',
+                isAction: true,
                 width: 160,
-                fixed: 'right',
                 render: (_, r) => (
-                  <Space size={4}>
+                  <>
                     <Button size="small" type="link" onClick={() => navigate(`/knowledge/${r.id}`)}>
                       进入工作区
                     </Button>
                     <Button size="small" type="link" onClick={() => setAclTarget(r)}>
                       数据权限
                     </Button>
-                  </Space>
+                  </>
                 ),
               },
             ]}

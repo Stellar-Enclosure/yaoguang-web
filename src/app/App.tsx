@@ -174,14 +174,16 @@ const YaoguangWorkbenchBridge = ({workbenchHost}: {readonly workbenchHost: Workb
     if (presentation.mode !== 'show') {
       return bridgeOk()
     }
-    const matched = matchYaoguangRoute(presentation.target.path)
+    const rawPath = presentation.target.path
+    const resolvedPath = !rawPath || rawPath === '/' || rawPath === '/workbench' ? '/knowledge' : rawPath
+    const matched = matchYaoguangRoute(resolvedPath)
     if (!matched) {
       return bridgeFail('NOT_FOUND')
     }
     if (!auth.authorization || !canAccessYaoguangRoute(auth.authorization, matched.route)) {
       return bridgeFail('DENIED')
     }
-    await navigate(`${presentation.target.path}${presentation.target.search ?? ''}`, {replace: true})
+    await navigate(`${resolvedPath}${presentation.target.search ?? ''}`, {replace: true})
     return bridgeOk()
   }, [auth.authorization, navigate])
 
@@ -211,6 +213,8 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
               path: '/',
               element: <AdminLayout workbenchEmbedded><RequireAuth><Outlet /></RequireAuth></AdminLayout>,
               children: [
+                {index: true, element: <Navigate replace to="/knowledge" />},
+                {path: 'workbench', element: <Navigate replace to="/knowledge" />},
                 {path: '__workbench/idle', element: null},
                 {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},
                 {path: 'knowledge/:kbId', element: guarded('yaoguang.page.knowledge.kbId', <KnowledgeBasePage />)},

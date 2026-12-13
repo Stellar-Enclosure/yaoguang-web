@@ -1,6 +1,15 @@
 import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
 import {resources} from '../permissions/resources'
-import {LogoutOutlined, ReadOutlined} from '@ant-design/icons'
+import {
+  ApartmentOutlined,
+  BookOutlined,
+  DashboardOutlined,
+  ExperimentOutlined,
+  LogoutOutlined,
+  MessageOutlined,
+  ReadOutlined,
+  TagsOutlined,
+} from '@ant-design/icons'
 import {Badge, Space} from 'antd'
 import type {PropsWithChildren} from 'react'
 import {
@@ -32,10 +41,31 @@ const navigation: readonly GatewayNavItem[] = [
   {
     key: 'knowledge',
     icon: <ReadOutlined />,
-    label: '企业知识',
+    label: '知识管理',
     capability: 'yaoguang.menu.group1',
     children: [
-      {key: '/knowledge', path: '/knowledge', activePathPrefixes: ['/knowledge'], icon: <ReadOutlined />, label: '知识库', capability: 'yaoguang.menu.knowledge'},
+      {key: '/knowledge', path: '/knowledge', activePathPrefixes: ['/knowledge'], icon: <BookOutlined />, label: '知识库工作区', capability: 'yaoguang.menu.knowledge'},
+      {key: '/categories', path: '/categories', activePathPrefixes: ['/categories'], icon: <TagsOutlined />, label: '知识分类字典', capability: 'yaoguang.menu.knowledge'},
+      {key: '/wiki', path: '/wiki', activePathPrefixes: ['/wiki'], icon: <ApartmentOutlined />, label: 'Wiki 与知识图谱', capability: 'yaoguang.menu.knowledge'},
+    ],
+  },
+  {
+    key: 'retrieval',
+    icon: <MessageOutlined />,
+    label: '检索与问答',
+    capability: 'yaoguang.menu.group1',
+    children: [
+      {key: '/assistant', path: '/assistant', activePathPrefixes: ['/assistant'], icon: <MessageOutlined />, label: '知识问答助手', capability: 'yaoguang.menu.knowledge'},
+      {key: '/retrieval', path: '/retrieval', activePathPrefixes: ['/retrieval'], icon: <ExperimentOutlined />, label: '召回与权限测试', capability: 'yaoguang.menu.knowledge'},
+    ],
+  },
+  {
+    key: 'ops',
+    icon: <DashboardOutlined />,
+    label: '运行治理',
+    capability: 'yaoguang.menu.group1',
+    children: [
+      {key: '/jobs', path: '/jobs', activePathPrefixes: ['/jobs'], icon: <DashboardOutlined />, label: '索引任务监控', capability: 'yaoguang.menu.knowledge'},
     ],
   },
 ]

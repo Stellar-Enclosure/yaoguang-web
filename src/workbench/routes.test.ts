@@ -36,13 +36,15 @@ vi.mock('../permissions/FieldCatalog', () => ({
   useUploadFieldsWritable: () => true,
 }))
 
-vi.mock('../api/knowledge', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>('../api/knowledge')
+vi.mock('../api/workspace', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>('../api/workspace')
   return {
     ...actual,
-    knowledgeApi: {
-      ...(actual.knowledgeApi as Record<string, unknown>),
-      knowledgeBases: mockState.knowledgeBases,
+    workspaceApi: {
+      ...(actual.workspaceApi as Record<string, unknown>),
+      listKnowledgeBases: mockState.knowledgeBases,
+      listModels: vi.fn().mockResolvedValue({items: []}),
+      listCategories: vi.fn().mockResolvedValue({items: []}),
     },
   }
 })
@@ -66,6 +68,11 @@ describe('yaoguangWorkbenchRoutes', () => {
   it('registers Spec §12.1 knowledge routes and excludes login/callbacks', () => {
     expect(yaoguangWorkbenchRoutes.map((route) => route.pattern)).toEqual([
       '/knowledge',
+      '/categories',
+      '/wiki',
+      '/assistant',
+      '/retrieval',
+      '/jobs',
       '/knowledge/:kbId',
       '/knowledge/:kbId/wiki/:pageId',
     ])
@@ -76,9 +83,18 @@ describe('yaoguangWorkbenchRoutes', () => {
     }
 
     const descriptors = buildYaoguangCatalogPages(makeChecker(['yuheng:knowledge:read']))
-    expect(descriptors).toHaveLength(1)
-    expect(descriptors[0]!.pattern).toBe('/knowledge')
-    expect(validatePageDescriptor(descriptors[0])).toBe(true)
+    expect(descriptors).toHaveLength(6)
+    expect(descriptors.map((d) => d.pattern)).toEqual([
+      '/knowledge',
+      '/categories',
+      '/wiki',
+      '/assistant',
+      '/retrieval',
+      '/jobs',
+    ])
+    for (const descriptor of descriptors) {
+      expect(validatePageDescriptor(descriptor)).toBe(true)
+    }
   })
 
   it('matches parameterized kbId and wiki pageId cleanly', () => {
@@ -115,10 +131,17 @@ describe('yaoguang embedded KnowledgeBasesPage', () => {
       items: [{
         id: 'kb-1',
         name: '平台研发知识库',
+        description: '',
         myRole: 'OWNER',
+        effectiveRole: 'MANAGER',
+        visibility: 'TENANT',
         egressPolicy: 'LOCAL_ONLY',
         chatModel: 'chat-main',
-        embeddingModel: 'embed-local',
+        embeddingModel: 'bge-m3',
+        folderCount: 2,
+        documentCount: 5,
+        wikiCount: 1,
+        updatedAt: '2026-12-13T00:00:00Z',
       }],
       total: 1,
     })

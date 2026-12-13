@@ -63,6 +63,21 @@ const WikiPage = lazy(() =>
 const KnowledgeAssistantPage = lazy(() =>
   import('../features/knowledge/KnowledgeAssistantPage').then((module) => ({default: module.KnowledgeAssistantPage})),
 )
+const CategoriesPage = lazy(() =>
+  import('../features/workspace/CategoriesPage').then((module) => ({default: module.CategoriesPage})),
+)
+const WikiCenterPage = lazy(() =>
+  import('../features/workspace/WikiCenterPage').then((module) => ({default: module.WikiCenterPage})),
+)
+const AssistantWorkspacePage = lazy(() =>
+  import('../features/workspace/AssistantWorkspacePage').then((module) => ({default: module.AssistantWorkspacePage})),
+)
+const RetrievalLabPage = lazy(() =>
+  import('../features/workspace/RetrievalLabPage').then((module) => ({default: module.RetrievalLabPage})),
+)
+const GlobalJobsPage = lazy(() =>
+  import('../features/workspace/GlobalJobsPage').then((module) => ({default: module.GlobalJobsPage})),
+)
 const guarded = (capability: Capability, node: ReactNode) => (
   <RequireCapability capability={capability}>{node}</RequireCapability>
 )
@@ -121,6 +136,11 @@ const router = createBrowserRouter([
       {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},
       {path: 'knowledge/:kbId', element: guarded('yaoguang.page.knowledge.kbId', <KnowledgeBasePage />)},
       {path: 'knowledge/:kbId/wiki/:pageId', element: guarded('yaoguang.page.knowledge.kbId.wiki.pageId', <WikiPage />)},
+      {path: 'categories', element: guarded('yaoguang.page.knowledge', <CategoriesPage />)},
+      {path: 'wiki', element: guarded('yaoguang.page.knowledge', <WikiCenterPage />)},
+      {path: 'assistant', element: guarded('yaoguang.page.knowledge', <AssistantWorkspacePage />)},
+      {path: 'retrieval', element: guarded('yaoguang.page.knowledge', <RetrievalLabPage />)},
+      {path: 'jobs', element: guarded('yaoguang.page.knowledge', <GlobalJobsPage />)},
       {path: 'assistant/knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeAssistantPage />)},
       {path: '*', element: <Result status="404" title="404" subTitle="页面不存在" />},
     ],
@@ -219,6 +239,11 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
                 {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},
                 {path: 'knowledge/:kbId', element: guarded('yaoguang.page.knowledge.kbId', <KnowledgeBasePage />)},
                 {path: 'knowledge/:kbId/wiki/:pageId', element: guarded('yaoguang.page.knowledge.kbId.wiki.pageId', <WikiPage />)},
+                {path: 'categories', element: guarded('yaoguang.page.knowledge', <CategoriesPage />)},
+                {path: 'wiki', element: guarded('yaoguang.page.knowledge', <WikiCenterPage />)},
+                {path: 'assistant', element: guarded('yaoguang.page.knowledge', <AssistantWorkspacePage />)},
+                {path: 'retrieval', element: guarded('yaoguang.page.knowledge', <RetrievalLabPage />)},
+                {path: 'jobs', element: guarded('yaoguang.page.knowledge', <GlobalJobsPage />)},
                 {path: 'assistant/knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeAssistantPage />)},
                 {path: '*', element: <Result status="404" title="404" subTitle="页面不存在" />},
               ],

@@ -41,20 +41,25 @@ describe('Yaoguang application ownership', () => {
   it('owns knowledge navigation and excludes gateway and LLM administration', () => {
     renderLayout()
     expect(screen.getByText('Yaoguang Admin')).toBeInTheDocument()
-    expect(screen.getByText('知识库')).toBeInTheDocument()
+    expect(screen.getByText('知识管理')).toBeInTheDocument()
+    expect(screen.getByText('检索与问答')).toBeInTheDocument()
+    expect(screen.getByText('运行治理')).toBeInTheDocument()
+    expect(screen.getByText('知识库工作区')).toBeInTheDocument()
+    expect(screen.getByText('知识分类字典')).toBeInTheDocument()
+    expect(screen.getByText('Wiki 与知识图谱')).toBeInTheDocument()
     expect(screen.queryByText('网关治理')).not.toBeInTheDocument()
     expect(screen.queryByText('模型与渠道')).not.toBeInTheDocument()
     expect(screen.getByText('版本 v0.0.1')).toBeInTheDocument()
   })
   it('retains knowledge navigation without a duplicate host header in embedded mode', () => {
     renderLayout('/knowledge/12/wiki/34', true)
-    expect(screen.getByText('知识库')).toBeInTheDocument()
+    expect(screen.getByText('知识库工作区')).toBeInTheDocument()
     expect(screen.queryByText('Yaoguang Admin')).not.toBeInTheDocument()
   })
   it('hides knowledge navigation without the existing read capability', () => {
     mocks.canRead = false
     renderLayout()
-    expect(screen.queryByText('知识库')).not.toBeInTheDocument()
+    expect(screen.queryByText('知识库工作区')).not.toBeInTheDocument()
   })
   it('omits Yaoguang layout navigation and chrome when mounted for workbench-1', () => {
     render(

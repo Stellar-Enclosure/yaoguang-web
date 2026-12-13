@@ -294,7 +294,14 @@ describe('KnowledgeAssistantPage', () => {
   it('registers /assistant/knowledge internally without advertising it as a regular business tab', () => {
     expect(matchYaoguangRoute('/assistant/knowledge')?.route.id).toBe('yaoguang.assistant.knowledge')
     const catalog = buildYaoguangCatalogPages({allows: () => true})
-    expect(catalog.map((page) => page.pattern)).toEqual(['/knowledge'])
+    expect(catalog.map((page) => page.pattern)).toEqual([
+      '/knowledge',
+      '/categories',
+      '/wiki',
+      '/assistant',
+      '/retrieval',
+      '/jobs',
+    ])
     expect(catalog.map((page) => page.pattern)).not.toContain('/assistant/knowledge')
   })
 })

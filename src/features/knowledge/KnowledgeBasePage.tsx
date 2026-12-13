@@ -149,7 +149,12 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
   const [includeSubfolders, setIncludeSubfolders] = useState(true)
   const [categoryFilter, setCategoryFilter] = useState<string | undefined>()
   const [sourceTypeFilter, setSourceTypeFilter] = useState<string | undefined>()
+  const [draftSearch, setDraftSearch] = useState('')
   const [searchText, setSearchText] = useState('')
+  const [docPageNo, setDocPageNo] = useState(1)
+  const [docPageSize, setDocPageSize] = useState(10)
+  const [wikiPageNo, setWikiPageNo] = useState(1)
+  const [wikiPageSize, setWikiPageSize] = useState(10)
 
   // Modals & Drawers
   const [folderModal, setFolderModal] = useState<{open: boolean; editing?: WorkspaceFolder; parentId?: string | null}>({open: false})
@@ -422,29 +427,36 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
 
                   {/* 右侧：筛选栏 + 文件上传 / 在线文本填写 + 文档列表 */}
                   <Space direction="vertical" size="middle" style={{width: '100%', minWidth: 0}}>
-                    <Space wrap style={{width: '100%', justifyContent: 'space-between'}}>
+                    <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8}}>
                       <Space wrap>
-                        <Input.Search
+                        <Input
                           allowClear
-                          placeholder="搜索标题或文件名"
+                          placeholder="标题或文件名"
                           style={{width: 200}}
-                          onSearch={setSearchText}
-                          onChange={(e) => setSearchText(e.target.value)}
+                          value={draftSearch}
+                          onChange={(e) => {
+                            setDraftSearch(e.target.value)
+                            if (!e.target.value) {
+                              setSearchText('')
+                              setDocPageNo(1)
+                            }
+                          }}
+                          onPressEnter={() => { setSearchText(draftSearch.trim()); setDocPageNo(1) }}
                         />
                         <Select
                           allowClear
-                          style={{width: 150}}
-                          placeholder="按分类筛选"
+                          style={{width: 140}}
+                          placeholder="知识分类"
                           value={categoryFilter}
-                          onChange={setCategoryFilter}
+                          onChange={(v) => { setCategoryFilter(v); setDocPageNo(1) }}
                           options={categories.map((c) => ({value: c.id, label: c.name}))}
                         />
                         <Select
                           allowClear
-                          style={{width: 130}}
+                          style={{width: 120}}
                           placeholder="内容来源"
                           value={sourceTypeFilter}
-                          onChange={setSourceTypeFilter}
+                          onChange={(v) => { setSourceTypeFilter(v); setDocPageNo(1) }}
                           options={[
                             {value: 'FILE', label: '上传文件'},
                             {value: 'TEXT', label: '在线文本'},
@@ -454,11 +466,42 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                         {selectedFolderId && (
                           <Space size={4}>
                             <Typography.Text type="secondary">含子目录</Typography.Text>
-                            <Switch size="small" checked={includeSubfolders} onChange={setIncludeSubfolders} />
+                            <Switch size="small" checked={includeSubfolders} onChange={(v) => { setIncludeSubfolders(v); setDocPageNo(1) }} />
                           </Space>
                         )}
+                        <Button type="primary" onClick={() => { setSearchText(draftSearch.trim()); setDocPageNo(1) }}>
+                          查询
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            setDraftSearch('')
+                            setSearchText('')
+                            setCategoryFilter(undefined)
+                            setSourceTypeFilter(undefined)
+                            setDocPageNo(1)
+                          }}
+                        >
+                          重置
+                        </Button>
                       </Space>
                       <Space wrap>
+                        <Button onClick={() => void refreshWorkspace()}>刷新</Button>
+                        <Button
+                          disabled={!isEditor}
+                          onClick={() => {
+                            uploadForm.setFieldsValue({
+                              title: '',
+                              folderId: selectedFolderId,
+                              categoryId: categoryFilter ?? null,
+                              tags: [],
+                              ragEnabled: true,
+                              accessMode: 'INHERIT',
+                            })
+                            setUploadOpen(true)
+                          }}
+                        >
+                          上传文件
+                        </Button>
                         <Button
                           type="primary"
                           disabled={!isEditor}
@@ -481,33 +524,30 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                         >
                           在线填写知识
                         </Button>
-                        <Button
-                          disabled={!isEditor}
-                          onClick={() => {
-                            uploadForm.setFieldsValue({
-                              title: '',
-                              folderId: selectedFolderId,
-                              categoryId: categoryFilter ?? null,
-                              tags: [],
-                              ragEnabled: true,
-                              accessMode: 'INHERIT',
-                            })
-                            setUploadOpen(true)
-                          }}
-                        >
-                          上传文件
-                        </Button>
-                        <Button onClick={() => void refreshWorkspace()}>刷新</Button>
                       </Space>
-                    </Space>
+                    </div>
 
                     <Table<WorkspaceDocument>
                       rowKey="id"
-                      size="small"
+                      size="middle"
                       loading={docsQuery.isLoading}
                       dataSource={[...(docsQuery.data?.items ?? [])]}
-                      pagination={false}
-                      locale={{emptyText: <EmptyBlock description="当前目录暂无知识条目，点击右上角「在线填写知识」或「上传文件」添加" />}}
+                      pagination={{
+                        current: docPageNo,
+                        pageSize: docPageSize,
+                        showSizeChanger: true,
+                        pageSizeOptions: [10, 20, 50],
+                        showTotal: (total) => `共 ${total} 条`,
+                        onChange: (p, s) => {
+                          if (s !== docPageSize) {
+                            setDocPageSize(s)
+                            setDocPageNo(1)
+                          } else {
+                            setDocPageNo(p)
+                          }
+                        },
+                      }}
+                      locale={{emptyText: <EmptyBlock description="当前目录暂无知识条目" />}}
                       columns={[
                         {
                           title: '知识标题 / 文件',
@@ -578,16 +618,31 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
               label: 'Wiki 主题',
               children: (
                 <Space direction="vertical" size="middle" style={{width: '100%'}}>
-                  <Space wrap>
+                  <div style={{display: 'flex', justifyContent: 'flex-end', gap: 8}}>
+                    <Button onClick={() => void wikiPages.refetch()}>刷新</Button>
                     <Button type="primary" disabled={!isEditor} onClick={() => setManualWikiOpen(true)}>
-                      手动新建 Wiki
+                      新建 Wiki
                     </Button>
-                    <Button onClick={() => void wikiPages.refetch()}>刷新列表</Button>
-                  </Space>
+                  </div>
                   <Table
                     rowKey="id"
+                    size="middle"
                     dataSource={wikiPages.data?.items ?? []}
-                    pagination={false}
+                    pagination={{
+                      current: wikiPageNo,
+                      pageSize: wikiPageSize,
+                      showSizeChanger: true,
+                      pageSizeOptions: [10, 20, 50],
+                      showTotal: (total) => `共 ${total} 条`,
+                      onChange: (p, s) => {
+                        if (s !== wikiPageSize) {
+                          setWikiPageSize(s)
+                          setWikiPageNo(1)
+                        } else {
+                          setWikiPageNo(p)
+                        }
+                      },
+                    }}
                     locale={{emptyText: <EmptyBlock description="暂无 Wiki 页面" />}}
                     columns={[
                       {

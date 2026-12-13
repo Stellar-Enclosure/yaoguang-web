@@ -78,7 +78,19 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
 
   if (workbenchEmbedded) {
     return (
-      <div className="yaoguang-workbench-outlet" style={{ width: '100%', minWidth: 0 }}>
+      <div
+        className="yaoguang-workbench-outlet"
+        style={{
+          width: '100%',
+          height: '100%',
+          minWidth: 0,
+          minHeight: 0,
+          padding: 16,
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         {content}
       </div>
     )

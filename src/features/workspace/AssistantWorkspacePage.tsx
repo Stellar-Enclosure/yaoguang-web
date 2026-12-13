@@ -36,10 +36,6 @@ export const AssistantWorkspacePage = () => {
     queryKey: ['workspace', 'categories'],
     queryFn: ({signal}) => workspaceApi.listCategories(signal),
   })
-  const scopeQuery = useQuery({
-    queryKey: ['workspace', 'my-data-scope'],
-    queryFn: ({signal}) => workspaceApi.myDataScope(signal),
-  })
 
   const kbItems = kbsQuery.data?.items ?? []
   const effectiveKbIds = selectedKbIds.length > 0 ? selectedKbIds : (kbItems[0] ? [kbItems[0].id] : [])
@@ -83,16 +79,8 @@ export const AssistantWorkspacePage = () => {
   }
 
   return (
-    <Space direction="vertical" size="middle" style={{width: '100%'}}>
-      {!embedded && <Typography.Title level={4} style={{margin: 0}}>知识问答助手（企业级固定流程 RAG）</Typography.Title>}
-      {scopeQuery.data && (
-        <Alert
-          type="info"
-          showIcon
-          title={`当前数据权限身份：${scopeQuery.data.realName} (${scopeQuery.data.username}) ${scopeQuery.data.superAdmin ? '· 平台超管 (ALL)' : `· 角色 ${scopeQuery.data.roleCodes.join(', ') || 'BASE'}`}`}
-          description="所有 RAG 向量召回与回答严格限制在您有权限查看的知识库、树状目录和文档内，机密目录与越权内容不会进入模型上下文。"
-        />
-      )}
+    <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+      {!embedded && <Typography.Title level={4} style={{margin: 0}}>知识问答助手</Typography.Title>}
 
       <div style={{display: 'grid', gap: 16, gridTemplateColumns: '240px minmax(0, 1fr)'}}>
         <Card
@@ -126,7 +114,7 @@ export const AssistantWorkspacePage = () => {
         </Card>
 
         <Space direction="vertical" size="middle" style={{width: '100%', minWidth: 0}}>
-          <Card size="small" title="检索范围与参数（后端固定 HYBRID RRF + bge-m3 管线）">
+          <Card size="small" title="检索范围">
             <Space wrap>
               <Select
                 mode="multiple"

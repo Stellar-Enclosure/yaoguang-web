@@ -138,18 +138,7 @@ export const AclModal = ({
       okButtonProps={{disabled: !canManage || aclQuery.isLoading}}
       destroyOnHidden
     >
-      <Space direction="vertical" size="middle" style={{width: '100%'}}>
-        <Alert
-          type="info"
-          showIcon
-          title="三层数据权限同时作用于目录树、列表、原文查看与 bge-m3 向量检索"
-          description={
-            resourceType === 'KB'
-              ? '设为「机密隔离」时，除平台超管与库所有者外，将阻断常规组织 RBAC3 透传，仅允许下方显式授权名单访问与 RAG 检索。'
-              : '设为「机密隔离（阻断继承）」时，该节点及其子文档不再继承父目录权限，也阻断常规组织数据范围穿透，仅下方名单可见。'
-          }
-        />
-
+      <Space orientation="vertical" size="middle" style={{width: '100%'}}>
         {save.isError && (
           <Alert type="error" showIcon title={save.error instanceof Error ? save.error.message : '保存权限失败'} />
         )}

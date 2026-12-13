@@ -61,19 +61,19 @@ export const RetrievalLabPage = () => {
       {!embedded && <Typography.Title level={4} style={{margin: 0}}>召回与权限测试台</Typography.Title>}
 
       {scope && (
-        <Card size="small" title="当前账号 RBAC3 数据权限快照">
+        <Card size="small" title="当前数据权限">
           <Descriptions size="small" column={4}>
             <Descriptions.Item label="账号">{`${scope.realName} (${scope.username})`}</Descriptions.Item>
             <Descriptions.Item label="超管">{scope.superAdmin ? <Tag color="gold">是 (ALL)</Tag> : <Tag>否</Tag>}</Descriptions.Item>
-            <Descriptions.Item label="归属组织 / 部门">{`${scope.orgId ?? '—'} / ${scope.deptId ?? '—'}`}</Descriptions.Item>
-            <Descriptions.Item label="知识库页面数据范围">
+            <Descriptions.Item label="组织 / 部门">{`${scope.orgId ?? '—'} / ${scope.deptId ?? '—'}`}</Descriptions.Item>
+            <Descriptions.Item label="数据范围">
               <Tag color="blue">{scope.superAdmin ? 'ALL' : (kbMenuScope?.scope ?? 'SELF')}</Tag>
             </Descriptions.Item>
           </Descriptions>
         </Card>
       )}
 
-      <Card title="纯召回命中调试（不消耗 Chat 模型 Token，直接验证 bge-m3 与数据权限下推）">
+      <Card size="small" title="召回调试">
         <Space direction="vertical" size="middle" style={{width: '100%'}}>
           <Space wrap>
             <Select
@@ -131,7 +131,7 @@ export const RetrievalLabPage = () => {
           <Space.Compact style={{width: '100%'}}>
             <Input
               value={query}
-              placeholder="输入测试检索语句，验证 bge-m3 向量召回命中分块与数据权限隔离..."
+              placeholder="输入检索语句"
               onChange={(e) => setQuery(e.target.value)}
               onPressEnter={() => query.trim() && effectiveKbIds.length > 0 && runRetrieve.mutate()}
             />
@@ -141,7 +141,7 @@ export const RetrievalLabPage = () => {
               disabled={!query.trim() || effectiveKbIds.length === 0}
               onClick={() => runRetrieve.mutate()}
             >
-              执行召回测试
+              执行召回
             </Button>
           </Space.Compact>
 

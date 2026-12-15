@@ -8,3 +8,11 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
     disconnect(): void {}
   }
 }
+
+if (typeof URL.createObjectURL === 'undefined') {
+  URL.createObjectURL = () => 'blob:mock-asset-url'
+}
+
+if (typeof URL.revokeObjectURL === 'undefined') {
+  URL.revokeObjectURL = () => {}
+}

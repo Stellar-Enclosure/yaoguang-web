@@ -125,3 +125,45 @@ export const apiRequest = async <T>(
     )
   }
 }
+
+export const apiBlobRequest = async (
+  path: string,
+  signal?: AbortSignal,
+): Promise<Blob> => {
+  const trace = createLogicalTrace()
+  const headers = new Headers()
+  headers.set('Accept', 'image/*,application/octet-stream')
+  headers.set('X-Yuheng-Contract-Version', CONTRACT_VERSION)
+  Object.entries(traceHeaders(trace)).forEach(([name, value]) => headers.set(name, value))
+  let capturedBlob: Blob | undefined
+  let response: Response | undefined
+  const transport = createWorkspaceTransport('yaoguang', async (...args) => {
+    const res = await globalThis.fetch(...args)
+    response = res.ok ? res : res.clone()
+    if (!res.ok) return res
+    capturedBlob = await res.blob()
+    return new Response('{}', {
+      status: 200,
+      headers: {'Content-Type': 'application/json'},
+    })
+  })
+  try {
+    await transport.request<Record<string, never>>(path, {method: 'GET', headers, signal})
+    if (!capturedBlob) {
+      throw new Error('未能加载多模态图片资产内容')
+    }
+    return capturedBlob
+  } catch (error) {
+    if (error instanceof GatewayApiError || error instanceof DOMException) throw error
+    if (error instanceof ApiError) {
+      if (response && !response.ok) throw await decodeError(response)
+      throw new GatewayApiError(error.status, error.code, error.message, error.requestId ?? trace?.traceId)
+    }
+    throw new GatewayApiError(
+      0,
+      'YUHENG_ADMIN_NETWORK_ERROR',
+      error instanceof Error ? error.message : '图片资产网络请求失败',
+      trace?.traceId,
+    )
+  }
+}

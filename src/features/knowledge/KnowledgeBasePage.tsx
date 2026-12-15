@@ -1,3 +1,4 @@
+import {PictureOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
@@ -8,6 +9,7 @@ import {
   Drawer,
   Form,
   Input,
+  InputNumber,
   List,
   Modal,
   Popconfirm,
@@ -22,7 +24,7 @@ import {
   Typography,
 } from 'antd'
 import type {DataNode} from 'antd/es/tree'
-import {useMemo, useState} from 'react'
+import {useMemo, useRef, useState} from 'react'
 import {Link, useNavigate, useParams, useSearchParams} from 'react-router-dom'
 import {GatewayApiError} from '../../api/client'
 import {
@@ -35,11 +37,13 @@ import {wikiApi} from '../../api/wiki'
 import {
   workspaceApi,
   type AccessMode,
+  type ChunkStrategy,
   type WorkspaceChunk,
   type WorkspaceDocument,
   type WorkspaceFolder,
 } from '../../api/workspace'
 import {useCapability} from '../../app/capabilities'
+import {AuthAssetImage} from '../../components/AuthAssetImage'
 import {EmptyBlock, LoadingBlock, QueryFailure} from '../../components/QueryState'
 import {useWritableFields} from '../../permissions/FieldCatalog'
 import {AclModal} from '../workspace/AclModal'
@@ -54,7 +58,20 @@ interface SettingsForm {
   description: string
   egressPolicy: string
   chatModel: string
-  embeddingModel: string
+  visionModel?: string
+  chunkStrategy: ChunkStrategy
+  chunkSize: number
+  chunkOverlap: number
+}
+
+interface UploadDocForm {
+  title?: string
+  folderId?: string | null
+  categoryId?: string | null
+  tags?: string[]
+  ragEnabled: boolean
+  accessMode: AccessMode
+  chunkStrategy: ChunkStrategy
 }
 
 interface TextAuthorForm {
@@ -69,6 +86,7 @@ interface TextAuthorForm {
   tags?: string[]
   ragEnabled: boolean
   accessMode: AccessMode
+  chunkStrategy?: ChunkStrategy
 }
 
 const ACCESS_MODE_TAG: Readonly<Record<AccessMode, {label: string; color: string}>> = {
@@ -79,9 +97,19 @@ const ACCESS_MODE_TAG: Readonly<Record<AccessMode, {label: string; color: string
 
 const SOURCE_TYPE_TAG: Readonly<Record<string, {label: string; color: string}>> = {
   FILE: {label: '上传文件', color: 'blue'},
+  IMAGE: {label: '多模态图片', color: 'magenta'},
   TEXT: {label: '在线文本', color: 'cyan'},
   QA_PAIR: {label: 'Q&A 问答对', color: 'purple'},
 }
+
+const CHUNK_STRATEGY_OPTIONS: ReadonlyArray<{value: ChunkStrategy; label: string}> = [
+  {value: 'AUTO', label: 'AUTO（按文档格式智能切分）'},
+  {value: 'MARKDOWN_HEADING', label: 'MARKDOWN_HEADING（Markdown 标题层级）'},
+  {value: 'RECURSIVE', label: 'RECURSIVE（中英文语义递归切分）'},
+  {value: 'EXCEL_TABLE', label: 'EXCEL_TABLE（表头保持表格切分）'},
+  {value: 'QA_PAIR', label: 'QA_PAIR（问答对原子切分）'},
+  {value: 'TOKEN', label: 'TOKEN（固定窗口切分）'},
+]
 
 interface FolderTreeNode extends WorkspaceFolder {
   children: FolderTreeNode[]
@@ -89,6 +117,7 @@ interface FolderTreeNode extends WorkspaceFolder {
 
 const buildFolderTreeNodes = (
   folders: readonly WorkspaceFolder[],
+  readOnlyKb: boolean,
   onAction: (action: 'addChild' | 'edit' | 'acl' | 'delete', folder: WorkspaceFolder) => void,
 ): DataNode[] => {
   const map = new Map<string, FolderTreeNode>()
@@ -113,17 +142,19 @@ const buildFolderTreeNodes = (
           {node.accessMode === 'RESTRICTED' && <Tag color="red" style={{marginInlineEnd: 0, fontSize: 10}}>密</Tag>}
           {node.accessMode === 'PUBLIC_TENANT' && <Tag color="green" style={{marginInlineEnd: 0, fontSize: 10}}>公</Tag>}
         </Space>
-        <Space size={2} onClick={(e) => e.stopPropagation()}>
-          {node.effectiveRole !== 'READER' && (
-            <Button size="small" type="text" style={{padding: '0 4px'}} onClick={() => onAction('addChild', node)}>+</Button>
-          )}
-          {node.effectiveRole !== 'READER' && (
-            <Button size="small" type="text" style={{padding: '0 4px'}} onClick={() => onAction('edit', node)}>改</Button>
-          )}
-          {node.effectiveRole === 'MANAGER' && (
-            <Button size="small" type="text" style={{padding: '0 4px'}} onClick={() => onAction('acl', node)}>权</Button>
-          )}
-        </Space>
+        {!readOnlyKb && (
+          <Space size={2} onClick={(e) => e.stopPropagation()}>
+            {node.effectiveRole !== 'READER' && (
+              <Button size="small" type="text" style={{padding: '0 4px'}} onClick={() => onAction('addChild', node)}>+</Button>
+            )}
+            {node.effectiveRole !== 'READER' && (
+              <Button size="small" type="text" style={{padding: '0 4px'}} onClick={() => onAction('edit', node)}>改</Button>
+            )}
+            {node.effectiveRole === 'MANAGER' && (
+              <Button size="small" type="text" style={{padding: '0 4px'}} onClick={() => onAction('acl', node)}>权</Button>
+            )}
+          </Space>
+        )}
       </Space>
     ),
     children: node.children.map(convert),
@@ -162,20 +193,22 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
 
   const [uploadOpen, setUploadOpen] = useState(false)
   const [uploadFile, setUploadFile] = useState<File>()
-  const [uploadForm] = Form.useForm<{title?: string; folderId?: string | null; categoryId?: string | null; tags?: string[]; ragEnabled: boolean; accessMode: AccessMode}>()
+  const [uploadForm] = Form.useForm<UploadDocForm>()
 
   const [textDrawer, setTextDrawer] = useState<{open: boolean; editingDocId?: string}>({open: false})
   const [textForm] = Form.useForm<TextAuthorForm>()
-  const textSourceType = Form.useWatch('sourceType', textForm) ?? 'TEXT'
+  const [textSourceType, setTextSourceType] = useState<'TEXT' | 'QA_PAIR'>('TEXT')
+  const inlineImgInputRef = useRef<HTMLInputElement | null>(null)
 
   const [chunksDoc, setChunksDoc] = useState<WorkspaceDocument | null>(null)
   const [aclTarget, setAclTarget] = useState<{resourceType: 'KB' | 'FOLDER' | 'DOCUMENT'; resourceId: string; resourceName: string} | null>(null)
   const [manualWikiOpen, setManualWikiOpen] = useState(false)
   const [manualWikiForm] = Form.useForm<{title: string; slug?: string; markdown?: string; tags?: string[]}>()
 
+  // Load workspace KB (supports both tenant-private KBs and control's cross-tenant PLATFORM_PUBLIC KBs)
   const kb = useQuery({
-    queryKey: ['knowledge', kbId, 'detail'],
-    queryFn: ({signal}) => knowledgeApi.knowledgeBase(kbId, signal),
+    queryKey: ['workspace', 'kb-detail', kbId],
+    queryFn: ({signal}) => workspaceApi.getKnowledgeBase(kbId, signal),
     enabled: Boolean(kbId),
   })
   const foldersQuery = useQuery({
@@ -196,7 +229,7 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
       sourceType: sourceTypeFilter,
       search: searchText || undefined,
       page: 1,
-      size: 50,
+      size: 200,
     }, signal),
     enabled: Boolean(kbId),
   })
@@ -205,22 +238,26 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
     queryFn: ({signal}) => workspaceApi.listDocumentChunks(kbId, chunksDoc!.id, 1, 100, signal),
     enabled: Boolean(chunksDoc),
   })
+  const isOfficialPublic = Boolean(kb.data?.kbScope === 'PLATFORM_PUBLIC' || kb.data?.officialPublic)
+  const isReadOnlyPublic = Boolean(isOfficialPublic && kb.data?.readOnly)
+  const tab = searchParams.get('tab') ?? 'documents'
+
   const members = useQuery({
     queryKey: ['knowledge', kbId, 'members'],
     queryFn: ({signal}) => knowledgeApi.members(kbId, signal),
-    enabled: canAdmin && kb.data?.myRole === 'OWNER',
+    enabled: tab === 'settings' && !isReadOnlyPublic && canAdmin && kb.data?.myRole === 'OWNER',
   })
   const wikiPages = useQuery({
-    queryKey: ['wiki', kbId, 'pages', {includeDraft: canWrite}],
-    queryFn: ({signal}) => wikiApi.pages(kbId, {includeDraft: canWrite}, signal),
-    enabled: Boolean(kbId),
+    queryKey: ['wiki', kbId, 'pages', {includeDraft: canWrite && !isReadOnlyPublic}],
+    queryFn: ({signal}) => wikiApi.pages(kbId, {includeDraft: canWrite && !isReadOnlyPublic}, signal),
+    enabled: Boolean(kbId) && tab === 'wiki',
   })
 
   const refreshWorkspace = async () => {
     await Promise.all([
       queryClient.invalidateQueries({queryKey: ['workspace', 'folders', kbId]}),
       queryClient.invalidateQueries({queryKey: ['workspace', 'documents', kbId]}),
-      queryClient.invalidateQueries({queryKey: ['knowledge', kbId]}),
+      queryClient.invalidateQueries({queryKey: ['workspace', 'kb-detail', kbId]}),
       queryClient.invalidateQueries({queryKey: ['workspace', 'kbs']}),
     ])
   }
@@ -237,7 +274,7 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
     },
   })
 
-  const deleteFolder = useMutation({
+  const {mutate: mutateDeleteFolder} = useMutation({
     mutationFn: (folderId: string) => workspaceApi.deleteFolder(kbId, folderId),
     onSuccess: async () => {
       setSelectedFolderId(null)
@@ -246,8 +283,8 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
   })
 
   const uploadMutation = useMutation({
-    mutationFn: (values: {title?: string; folderId?: string | null; categoryId?: string | null; tags?: string[]; ragEnabled: boolean; accessMode: AccessMode}) => {
-      if (!uploadFile) throw new Error('请选择要上传的文件')
+    mutationFn: (values: UploadDocForm) => {
+      if (!uploadFile) throw new Error('请选择要上传的文件或图片')
       const form = new FormData()
       form.set('file', uploadFile)
       if (values.title) form.set('title', values.title)
@@ -256,6 +293,7 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
       if (values.tags && values.tags.length > 0) form.set('tags', values.tags.join(','))
       form.set('ragEnabled', String(values.ragEnabled))
       form.set('accessMode', values.accessMode)
+      if (values.chunkStrategy) form.set('chunkStrategy', values.chunkStrategy)
       return workspaceApi.uploadFileDocument(kbId, form)
     },
     onSuccess: async () => {
@@ -263,6 +301,15 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
       setUploadFile(undefined)
       uploadForm.resetFields()
       await refreshWorkspace()
+    },
+  })
+
+  const uploadInlineImgMutation = useMutation({
+    mutationFn: (file: File) => workspaceApi.uploadInlineAsset(kbId, file),
+    onSuccess: (uploaded) => {
+      const prev = textForm.getFieldValue('content') ?? ''
+      const sep = prev && !prev.endsWith('\n') ? '\n\n' : ''
+      textForm.setFieldValue('content', `${prev}${sep}${uploaded.markdown}\n`)
     },
   })
 
@@ -279,24 +326,16 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
   })
 
   const removeDoc = useMutation({
-    mutationFn: (doc: WorkspaceDocument) => knowledgeApi.deleteDocument(kbId, doc.id, doc.revision),
-    onSuccess: refreshWorkspace,
-  })
-
-  const reindexDoc = useMutation({
-    mutationFn: (doc: WorkspaceDocument) => knowledgeApi.createReindexJob(kbId, doc.id, {
-      sourceRevisionId: doc.activeRevisionId!,
-      expectedRevision: doc.revision,
-    }),
+    mutationFn: (doc: WorkspaceDocument) => workspaceApi.deleteDocument(kbId, doc.id),
     onSuccess: refreshWorkspace,
   })
 
   const saveSettings = useMutation({
-    mutationFn: (values: SettingsForm) => knowledgeApi.replaceKnowledgeBase(kbId, {
-      ...values,
-      expectedRevision: kb.data!.revision,
-    }),
-    onSuccess: () => queryClient.invalidateQueries({queryKey: ['knowledge', kbId, 'detail']}),
+    mutationFn: (values: SettingsForm) => workspaceApi.updateKnowledgeBase(kbId, values),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({queryKey: ['workspace', 'kb-detail', kbId]})
+      await queryClient.invalidateQueries({queryKey: ['workspace', 'kbs']})
+    },
   })
 
   const saveMembers = useMutation({
@@ -319,14 +358,18 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
   })
 
   const folders = useMemo(() => foldersQuery.data?.items ?? [], [foldersQuery.data])
+  const docsDataSource = useMemo(() => [...(docsQuery.data?.items ?? [])], [docsQuery.data])
+  const chunksDataSource = useMemo(() => [...(chunksQuery.data?.items ?? [])], [chunksQuery.data])
   const categories = categoriesQuery.data?.items ?? []
 
   const openEditText = async (doc: WorkspaceDocument) => {
     setTextDrawer({open: true, editingDocId: doc.id})
     const detail = await workspaceApi.getDocumentDetail(kbId, doc.id)
+    const nextSourceType = detail.sourceType === 'QA_PAIR' ? 'QA_PAIR' : 'TEXT'
+    setTextSourceType(nextSourceType)
     textForm.setFieldsValue({
       title: detail.title,
-      sourceType: detail.sourceType === 'QA_PAIR' ? 'QA_PAIR' : 'TEXT',
+      sourceType: nextSourceType,
       content: detail.content,
       question: detail.title,
       answer: detail.content,
@@ -335,10 +378,13 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
       tags: [...detail.tags],
       ragEnabled: detail.ragEnabled,
       accessMode: detail.accessMode,
+      chunkStrategy: (detail.chunkStrategy as ChunkStrategy | undefined) ?? 'AUTO',
     })
   }
 
-  const treeNodes = useMemo(() => buildFolderTreeNodes(folders, (action, folder) => {
+  const selectedTreeKeys = useMemo(() => [selectedFolderId ?? '__ALL__'], [selectedFolderId])
+
+  const treeNodes = useMemo(() => buildFolderTreeNodes(folders, isReadOnlyPublic, (action, folder) => {
     if (action === 'addChild') {
       folderForm.setFieldsValue({name: '', parentId: folder.id, accessMode: 'INHERIT', sortOrder: 10})
       setFolderModal({open: true, parentId: folder.id})
@@ -348,32 +394,48 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
     } else if (action === 'acl') {
       setAclTarget({resourceType: 'FOLDER', resourceId: folder.id, resourceName: `目录：${folder.name}`})
     } else if (action === 'delete') {
-      deleteFolder.mutate(folder.id)
+      mutateDeleteFolder(folder.id)
     }
-  }), [folders, folderForm, deleteFolder])
+  }), [folders, isReadOnlyPublic, folderForm, mutateDeleteFolder])
 
   if (kb.isLoading) return <LoadingBlock />
   if (kb.isError) return <QueryFailure error={kb.error} retry={() => void kb.refetch()} />
   if (!kb.data) return <LoadingBlock />
 
   const membership = kb.data.myRole
-  const isEditor = canWrite && (membership === 'EDITOR' || membership === 'OWNER')
-  const isOwner = canAdmin && membership === 'OWNER'
-  const tab = searchParams.get('tab') ?? 'documents'
+  const isEditor = !isReadOnlyPublic && canWrite && (membership === 'EDITOR' || membership === 'OWNER' || kb.data.effectiveRole === 'EDITOR' || kb.data.effectiveRole === 'MANAGER')
+  const isOwner = !isReadOnlyPublic && canAdmin && (membership === 'OWNER' || kb.data.effectiveRole === 'MANAGER')
   const selectedFolderObj = folders.find((f) => f.id === selectedFolderId) ?? null
 
   return (
     <div style={{width: '100%', minWidth: 0}}>
+      {isReadOnlyPublic && (
+        <Alert
+          type="info"
+          showIcon
+          style={{marginBottom: 12}}
+          title="官方公共能力向量库（只读模式）"
+          description="该知识库由 control 官方统一维护并向全平台租户共享开放。您可浏览全部公开文档与分块、或在「检索测试台 / 问答助手」中与本租户私有库联合检索。"
+        />
+      )}
       <Card
         title={embedded ? undefined : kb.data.name}
         extra={(
           <Space wrap>
+            {isOfficialPublic ? (
+              <Tag color="geekblue">官方公共库 (control)</Tag>
+            ) : (
+              <Tag>本租户私有库</Tag>
+            )}
             <Tag>{`我的角色：${kb.data.myRole}`}</Tag>
             <Tag color="blue">{`嵌入：${kb.data.embeddingModel} (${kb.data.dimensions ?? '—'} 维)`}</Tag>
             <Tag color="purple">{`对话：${kb.data.chatModel}`}</Tag>
-            <Button size="small" onClick={() => setAclTarget({resourceType: 'KB', resourceId: kbId, resourceName: `知识库：${kb.data.name}`})}>
-              知识库数据权限
-            </Button>
+            {kb.data.visionModel && <Tag color="magenta">{`视觉：${kb.data.visionModel}`}</Tag>}
+            {!isReadOnlyPublic && (
+              <Button size="small" onClick={() => setAclTarget({resourceType: 'KB', resourceId: kbId, resourceName: `知识库：${kb.data.name}`})}>
+                知识库数据权限
+              </Button>
+            )}
           </Space>
         )}
       >
@@ -386,7 +448,6 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
               label: '知识目录与内容',
               children: (
                 <div style={{display: 'grid', gap: 16, gridTemplateColumns: '260px minmax(0, 1fr)'}}>
-                  {/* 左侧：树状目录分组 */}
                   <Card
                     size="small"
                     title="树状分组目录"
@@ -405,28 +466,28 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                   >
                     <Tree
                       blockNode
+                      motion={false}
                       defaultExpandAll
-                      selectedKeys={[selectedFolderId ?? '__ALL__']}
+                      selectedKeys={selectedTreeKeys}
                       treeData={treeNodes}
                       onSelect={(keys) => {
                         const key = keys[0] ? String(keys[0]) : '__ALL__'
                         setSelectedFolderId(key === '__ALL__' ? null : key)
                       }}
                     />
-                    {selectedFolderObj && selectedFolderObj.effectiveRole === 'MANAGER' && (
+                    {!isReadOnlyPublic && selectedFolderObj && selectedFolderObj.effectiveRole === 'MANAGER' && (
                       <Space style={{marginTop: 12}} wrap>
                         <Button size="small" onClick={() => setAclTarget({resourceType: 'FOLDER', resourceId: selectedFolderObj.id, resourceName: `目录：${selectedFolderObj.name}`})}>
                           目录权限
                         </Button>
-                        <Popconfirm title="删除此目录？（内部文档将移至上级目录）" onConfirm={() => deleteFolder.mutate(selectedFolderObj.id)}>
+                        <Popconfirm title="删除此目录？（内部文档将移至上级目录）" onConfirm={() => mutateDeleteFolder(selectedFolderObj.id)}>
                           <Button size="small" danger>删除目录</Button>
                         </Popconfirm>
                       </Space>
                     )}
                   </Card>
 
-                  {/* 右侧：筛选栏 + 文件上传 / 在线文本填写 + 文档列表 */}
-                  <Space direction="vertical" size="middle" style={{width: '100%', minWidth: 0}}>
+                  <Space orientation="vertical" size="middle" style={{width: '100%', minWidth: 0}}>
                     <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8}}>
                       <Space wrap>
                         <Input
@@ -453,12 +514,13 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                         />
                         <Select
                           allowClear
-                          style={{width: 120}}
+                          style={{width: 130}}
                           placeholder="内容来源"
                           value={sourceTypeFilter}
                           onChange={(v) => { setSourceTypeFilter(v); setDocPageNo(1) }}
                           options={[
                             {value: 'FILE', label: '上传文件'},
+                            {value: 'IMAGE', label: '多模态图片'},
                             {value: 'TEXT', label: '在线文本'},
                             {value: 'QA_PAIR', label: 'Q&A 问答对'},
                           ]}
@@ -486,44 +548,49 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                       </Space>
                       <Space wrap>
                         <Button onClick={() => void refreshWorkspace()}>刷新</Button>
-                        <Button
-                          disabled={!isEditor}
-                          onClick={() => {
-                            uploadForm.setFieldsValue({
-                              title: '',
-                              folderId: selectedFolderId,
-                              categoryId: categoryFilter ?? null,
-                              tags: [],
-                              ragEnabled: true,
-                              accessMode: 'INHERIT',
-                            })
-                            setUploadOpen(true)
-                          }}
-                        >
-                          上传文件
-                        </Button>
-                        <Button
-                          type="primary"
-                          disabled={!isEditor}
-                          onClick={() => {
-                            textForm.setFieldsValue({
-                              title: '',
-                              sourceType: 'TEXT',
-                              content: '',
-                              question: '',
-                              similarQuestions: [],
-                              answer: '',
-                              folderId: selectedFolderId,
-                              categoryId: categoryFilter ?? null,
-                              tags: [],
-                              ragEnabled: true,
-                              accessMode: 'INHERIT',
-                            })
-                            setTextDrawer({open: true})
-                          }}
-                        >
-                          在线填写知识
-                        </Button>
+                        {isEditor && (
+                          <>
+                            <Button
+                              onClick={() => {
+                                uploadForm.setFieldsValue({
+                                  title: '',
+                                  folderId: selectedFolderId,
+                                  categoryId: categoryFilter ?? null,
+                                  tags: [],
+                                  ragEnabled: true,
+                                  accessMode: 'INHERIT',
+                                  chunkStrategy: kb.data.chunkStrategy ?? 'AUTO',
+                                })
+                                setUploadOpen(true)
+                              }}
+                            >
+                              上传文件 / 图片
+                            </Button>
+                            <Button
+                              type="primary"
+                              onClick={() => {
+                                setTextSourceType('TEXT')
+                                textForm.setFieldsValue({
+                                  title: '',
+                                  sourceType: 'TEXT',
+                                  content: '',
+                                  question: '',
+                                  similarQuestions: [],
+                                  answer: '',
+                                  folderId: selectedFolderId,
+                                  categoryId: categoryFilter ?? null,
+                                  tags: [],
+                                  ragEnabled: true,
+                                  accessMode: 'INHERIT',
+                                  chunkStrategy: 'AUTO',
+                                })
+                                setTextDrawer({open: true})
+                              }}
+                            >
+                              在线填写知识
+                            </Button>
+                          </>
+                        )}
                       </Space>
                     </div>
 
@@ -531,7 +598,7 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                       rowKey="id"
                       size="middle"
                       loading={docsQuery.isLoading}
-                      dataSource={[...(docsQuery.data?.items ?? [])]}
+                      dataSource={docsDataSource}
                       pagination={{
                         current: docPageNo,
                         pageSize: docPageSize,
@@ -553,12 +620,13 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                           title: '知识标题 / 文件',
                           dataIndex: 'title',
                           render: (_, r) => (
-                            <Space direction="vertical" size={2}>
+                            <Space orientation="vertical" size={2}>
                               <Typography.Link strong onClick={() => void openEditText(r)}>{r.title || r.fileName}</Typography.Link>
                               <Space size={4} wrap>
                                 <Tag color={SOURCE_TYPE_TAG[r.sourceType]?.color}>{SOURCE_TYPE_TAG[r.sourceType]?.label ?? r.sourceType}</Tag>
                                 <Tag>{r.folderName}</Tag>
                                 {r.categoryName && <Tag color="purple">{r.categoryName}</Tag>}
+                                {(r.assetCount ?? 0) > 0 && <Tag color="magenta">{`${r.assetCount} 图`}</Tag>}
                                 {!r.ragEnabled && <Tag color="orange">不参与 RAG</Tag>}
                               </Space>
                             </Space>
@@ -574,33 +642,32 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                         },
                         {
                           title: '状态 / 分块',
-                          width: 130,
+                          width: 155,
                           render: (_, r) => (
-                            <Space size={4}>
-                              <Tag color={r.status === 'READY' ? 'green' : r.status === 'FAILED' ? 'red' : 'processing'}>{r.status}</Tag>
+                            <Space size={4} wrap>
+                              <Tag color={r.status === 'READY' ? 'green' : r.status === 'FAILED' ? 'red' : 'processing'}>
+                                {r.status === 'PROCESSING' && r.jobStage ? `${r.status}(${r.jobStage})` : r.status}
+                              </Tag>
                               <Tag color="cyan">{`${r.chunkCount} 块`}</Tag>
                             </Space>
                           ),
                         },
                         {
                           title: '操作',
-                          width: 280,
+                          width: 260,
                           render: (_, r) => (
                             <Space size={4} wrap>
                               <Button size="small" type="link" onClick={() => void openEditText(r)}>
-                                {r.effectiveRole === 'READER' ? '查看' : '编辑'}
+                                {isReadOnlyPublic || r.effectiveRole === 'READER' ? '查看' : '编辑'}
                               </Button>
-                              <Button size="small" type="link" onClick={() => setChunksDoc(r)}>分块</Button>
-                              {r.effectiveRole === 'MANAGER' && (
+                              <Button size="small" type="link" onClick={() => setChunksDoc(r)}>分块与多模态</Button>
+                              {!isReadOnlyPublic && r.effectiveRole === 'MANAGER' && (
                                 <Button size="small" type="link" onClick={() => setAclTarget({resourceType: 'DOCUMENT', resourceId: r.id, resourceName: `文档：${r.title}`})}>
                                   权限
                                 </Button>
                               )}
-                              {r.effectiveRole !== 'READER' && r.activeRevisionId && (
-                                <Button size="small" type="link" onClick={() => reindexDoc.mutate(r)}>重索引</Button>
-                              )}
-                              {r.effectiveRole !== 'READER' && (
-                                <Popconfirm title="确认删除该知识条目？" onConfirm={() => removeDoc.mutate(r)}>
+                              {!isReadOnlyPublic && r.effectiveRole !== 'READER' && (
+                                <Popconfirm title="确认删除该知识条目及其关联分块与图片资产？" onConfirm={() => removeDoc.mutate(r)}>
                                   <Button size="small" type="link" danger>删除</Button>
                                 </Popconfirm>
                               )}
@@ -617,12 +684,14 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
               key: 'wiki',
               label: 'Wiki 主题',
               children: (
-                <Space direction="vertical" size="middle" style={{width: '100%'}}>
+                <Space orientation="vertical" size="middle" style={{width: '100%'}}>
                   <div style={{display: 'flex', justifyContent: 'flex-end', gap: 8}}>
                     <Button onClick={() => void wikiPages.refetch()}>刷新</Button>
-                    <Button type="primary" disabled={!isEditor} onClick={() => setManualWikiOpen(true)}>
-                      新建 Wiki
-                    </Button>
+                    {isEditor && (
+                      <Button type="primary" onClick={() => setManualWikiOpen(true)}>
+                        新建 Wiki
+                      </Button>
+                    )}
                   </div>
                   <Table
                     rowKey="id"
@@ -663,17 +732,17 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
               ),
             },
             {key: 'ask', label: '知识问答', children: <KnowledgeAnswerPanel kbId={kbId} />},
-            {key: 'jobs', label: '处理任务', children: <KnowledgeJobsPanel kbId={kbId} />},
+            ...(!isReadOnlyPublic ? [{key: 'jobs', label: '处理任务', children: <KnowledgeJobsPanel kbId={kbId} />}] : []),
             {
               key: 'settings',
               label: '知识库设置',
               children: (
-                <Space direction="vertical" size="middle" style={{width: '100%'}}>
+                <Space orientation="vertical" size="middle" style={{width: '100%'}}>
                   {!isOwner && (
                     <Alert
                       type="info"
                       showIcon
-                      title="只有知识库所有者可修改基础模型与成员配置"
+                      title={isReadOnlyPublic ? '官方公共能力向量库仅允许 control 租户管理员修改配置' : '只有知识库管理员可修改基础模型、切分策略与成员配置'}
                     />
                   )}
                   {(saveSettings.error || saveMembers.error) && (
@@ -692,7 +761,10 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                       description: kb.data.description,
                       egressPolicy: kb.data.egressPolicy,
                       chatModel: kb.data.chatModel,
-                      embeddingModel: kb.data.embeddingModel,
+                      visionModel: kb.data.visionModel ?? '',
+                      chunkStrategy: kb.data.chunkStrategy ?? 'AUTO',
+                      chunkSize: kb.data.chunkSize ?? 800,
+                      chunkOverlap: kb.data.chunkOverlap ?? 120,
                     }}
                     onFinish={(values) => saveSettings.mutate(values)}
                     key={`settings-${kb.data.revision}`}
@@ -703,18 +775,31 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                     <Form.Item name="description" label="说明">
                       <Input.TextArea rows={2} maxLength={2000} />
                     </Form.Item>
-                    <Form.Item name="egressPolicy" label="出域策略">
-                      <Select options={knowledgeEgressPolicyValues.map((value) => ({value, label: value}))} />
-                    </Form.Item>
-                    <Form.Item name="chatModel" label="对话模型 alias">
-                      <Input />
-                    </Form.Item>
-                    <Form.Item name="embeddingModel" label="嵌入模型 alias">
-                      <Input />
-                    </Form.Item>
+                    <Space wrap style={{width: '100%'}}>
+                      <Form.Item name="egressPolicy" label="出域策略" style={{minWidth: 200}}>
+                        <Select options={knowledgeEgressPolicyValues.map((value) => ({value, label: value}))} />
+                      </Form.Item>
+                      <Form.Item name="chatModel" label="对话模型 alias" style={{minWidth: 220}}>
+                        <Input />
+                      </Form.Item>
+                      <Form.Item name="visionModel" label="多模态视觉模型 alias（可选）" style={{minWidth: 240}}>
+                        <Input placeholder="留空默认复用对话模型" />
+                      </Form.Item>
+                    </Space>
+                    <Space wrap style={{width: '100%'}}>
+                      <Form.Item name="chunkStrategy" label="默认文档切分策略" style={{minWidth: 260}}>
+                        <Select options={[...CHUNK_STRATEGY_OPTIONS]} />
+                      </Form.Item>
+                      <Form.Item name="chunkSize" label="分块大小（字符）">
+                        <InputNumber min={128} max={4000} step={64} />
+                      </Form.Item>
+                      <Form.Item name="chunkOverlap" label="重叠度">
+                        <InputNumber min={0} max={1000} step={20} />
+                      </Form.Item>
+                    </Space>
                     <Button type="primary" htmlType="submit" loading={saveSettings.isPending}>保存设置</Button>
                   </Form>
-                  {isOwner && (
+                  {isOwner && members.data && (
                     <Card title="传统成员白名单（推荐同时使用右上角「知识库数据权限」按组织/部门/角色授权）" size="small">
                       <Form<{members: KnowledgeMember[]}>
                         layout="vertical"
@@ -724,7 +809,7 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                       >
                         <Form.List name="members">
                           {(fields, {add, remove: drop}) => (
-                            <Space direction="vertical" style={{width: '100%'}}>
+                            <Space orientation="vertical" style={{width: '100%'}}>
                               {fields.map((field) => (
                                 <Space key={field.key} align="baseline" wrap>
                                   <Form.Item name={[field.name, 'actorId']} label="成员账号" rules={[{required: true}]}>
@@ -751,9 +836,9 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                     column={2}
                     items={[
                       {key: 'id', label: '知识库 ID', children: kb.data.id},
+                      {key: 'scope', label: '归属范围', children: isOfficialPublic ? 'PLATFORM_PUBLIC（官方公共能力库）' : 'TENANT_PRIVATE（本租户私有库）'},
                       {key: 'owner', label: '所有者', children: kb.data.ownerActorId},
-                      {key: 'revision', label: '配置版本', children: kb.data.revision},
-                      {key: 'space', label: '嵌入空间', children: kb.data.embeddingSpaceId ?? '—'},
+                      {key: 'space', label: '嵌入空间', children: `${kb.data.embeddingModel} · ${kb.data.embeddingSpaceId ?? '—'} (${kb.data.dimensions ?? '—'} 维)`},
                     ]}
                   />
                 </Space>
@@ -796,23 +881,32 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
         </Form>
       </Modal>
 
-      {/* 上传文件 Drawer */}
+      {/* 上传多模态文件 / 图片 Drawer */}
       <Drawer
         open={uploadOpen}
-        title="上传知识文件"
-        width={540}
+        title="上传多模态文档与图片资产"
+        size="large"
         onClose={() => setUploadOpen(false)}
         extra={(
           <Button type="primary" disabled={!uploadFile || uploadMutation.isPending} loading={uploadMutation.isPending} onClick={() => uploadForm.submit()}>
-            提交上传并向量化
+            提交上传并多模态入库
           </Button>
         )}
       >
-        <Space direction="vertical" size="middle" style={{width: '100%'}}>
-          <Alert type="info" showIcon title="支持 MD / TXT / PDF / DOCX / XLSX（1–20 MiB）" description="上传后自动进入异步解析、切片与 bge-m3 本地向量化入库队列。" />
+        <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+          <Alert
+            type="info"
+            showIcon
+            title="支持 PDF / DOCX / PPTX / XLSX / CSV / MD / TXT 及 PNG / JPG / WEBP 图片（最高 100 MiB）"
+            description="原件将存入对象存储，自动拆解正文、表格、PDF/Office 内嵌插图与扫描图表页，经 Vision/OCR 提取视觉语义后统一构建 bge-m3 向量与分词全文双路索引。"
+          />
           {uploadMutation.isError && <Alert type="error" showIcon title={uploadMutation.error instanceof Error ? uploadMutation.error.message : '上传失败'} />}
-          <Input type="file" accept=".md,.txt,.pdf,.docx,.xlsx" onChange={(e) => setUploadFile(e.target.files?.[0])} />
-          <Form form={uploadForm} layout="vertical" onFinish={(v) => uploadMutation.mutate(v)}>
+          <Input
+            type="file"
+            accept=".md,.markdown,.txt,.csv,.pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.webp"
+            onChange={(e) => setUploadFile(e.target.files?.[0])}
+          />
+          <Form<UploadDocForm> form={uploadForm} layout="vertical" onFinish={(v) => uploadMutation.mutate(v)}>
             <Form.Item name="title" label="展示标题（留空默认取文件名）">
               <Input maxLength={255} />
             </Form.Item>
@@ -821,6 +915,9 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
             </Form.Item>
             <Form.Item name="categoryId" label="所属业务知识分类">
               <Select allowClear placeholder="选择分类" options={categories.map((c) => ({value: c.id, label: c.name}))} />
+            </Form.Item>
+            <Form.Item name="chunkStrategy" label="文档切分策略">
+              <Select options={[...CHUNK_STRATEGY_OPTIONS]} />
             </Form.Item>
             <Form.Item name="tags" label="标签">
               <Select mode="tags" placeholder="输入标签按回车" />
@@ -834,31 +931,35 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                 ]}
               />
             </Form.Item>
-            <Form.Item name="ragEnabled" label="参与 RAG 向量检索与 AI 问答" valuePropName="checked">
+            <Form.Item name="ragEnabled" label="参与混合检索与多模态问答" valuePropName="checked">
               <Switch />
             </Form.Item>
           </Form>
         </Space>
       </Drawer>
 
-      {/* 在线填写 / 编辑知识文本 Drawer */}
+      {/* 在线填写 / 编辑知识文本（支持粘贴/插入图片资产）Drawer */}
       <Drawer
         open={textDrawer.open}
-        title={textDrawer.editingDocId ? '查看 / 在线编辑知识内容' : '在线填写知识（文本 / 标准 Q&A）'}
-        width={680}
+        title={textDrawer.editingDocId ? (isEditor ? '查看 / 在线编辑知识内容' : '查看知识内容（只读）') : '在线填写知识（Markdown 图文 / 标准 Q&A）'}
+        size="large"
         onClose={() => setTextDrawer({open: false})}
-        extra={(
-          <Button type="primary" loading={saveTextMutation.isPending} disabled={!isEditor} onClick={() => textForm.submit()}>
-            保存并触发 bge-m3 向量化
+        extra={isEditor && (
+          <Button type="primary" loading={saveTextMutation.isPending} onClick={() => textForm.submit()}>
+            保存并构建混合索引
           </Button>
         )}
       >
-        <Space direction="vertical" size="middle" style={{width: '100%'}}>
+        <Space orientation="vertical" size="middle" style={{width: '100%'}}>
           {saveTextMutation.isError && <Alert type="error" showIcon title={saveTextMutation.error instanceof Error ? saveTextMutation.error.message : '保存失败'} />}
-          <Form<TextAuthorForm> form={textForm} layout="vertical" onFinish={(v) => saveTextMutation.mutate(v)}>
+          <Form<TextAuthorForm> form={textForm} disabled={!isEditor} layout="vertical" onFinish={(v) => saveTextMutation.mutate(v)}>
             <Form.Item name="sourceType" label="填写模式">
-              <Radio.Group optionType="button" buttonStyle="solid">
-                <Radio.Button value="TEXT">Markdown / 文本知识</Radio.Button>
+              <Radio.Group
+                optionType="button"
+                buttonStyle="solid"
+                onChange={(e) => setTextSourceType(e.target.value === 'QA_PAIR' ? 'QA_PAIR' : 'TEXT')}
+              >
+                <Radio.Button value="TEXT">Markdown 图文知识</Radio.Button>
                 <Radio.Button value="QA_PAIR">标准 Q&A 问答对</Radio.Button>
               </Radio.Group>
             </Form.Item>
@@ -866,13 +967,13 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
               <Input placeholder="例如：测试环境发布审批 SOP" maxLength={255} />
             </Form.Item>
             <Space wrap style={{width: '100%'}}>
-              <Form.Item name="folderId" label="所属树状目录分组" style={{minWidth: 200}}>
+              <Form.Item name="folderId" label="所属树状目录分组" style={{minWidth: 190}}>
                 <Select allowClear placeholder="根目录" options={folders.map((f) => ({value: f.id, label: f.name}))} />
               </Form.Item>
-              <Form.Item name="categoryId" label="所属知识分类" style={{minWidth: 180}}>
+              <Form.Item name="categoryId" label="所属知识分类" style={{minWidth: 170}}>
                 <Select allowClear placeholder="选择分类" options={categories.map((c) => ({value: c.id, label: c.name}))} />
               </Form.Item>
-              <Form.Item name="accessMode" label="数据权限模式" style={{minWidth: 160}}>
+              <Form.Item name="accessMode" label="数据权限模式" style={{minWidth: 150}}>
                 <Select
                   options={[
                     {value: 'INHERIT', label: '继承目录权限'},
@@ -883,7 +984,7 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
               </Form.Item>
             </Space>
             <Space wrap>
-              <Form.Item name="tags" label="标签" style={{minWidth: 320}}>
+              <Form.Item name="tags" label="标签" style={{minWidth: 300}}>
                 <Select mode="tags" placeholder="输入标签按回车" />
               </Form.Item>
               <Form.Item name="ragEnabled" label="参与 RAG 检索" valuePropName="checked">
@@ -903,31 +1004,77 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                 </Form.Item>
               </>
             ) : (
-              <Form.Item name="content" label="知识正文（支持 Markdown）" rules={[{required: true, message: '请填写知识正文'}]}>
-                <Input.TextArea rows={14} placeholder="# 章节标题&#10;&#10;在这里直接填写企业知识内容，保存后将自动切片并经由本地 bge-m3 向量化入库..." />
-              </Form.Item>
+              <>
+                {isEditor && (
+                  <div style={{marginBottom: 8}}>
+                    <input
+                      ref={inlineImgInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      style={{display: 'none'}}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) uploadInlineImgMutation.mutate(f)
+                        e.target.value = ''
+                      }}
+                    />
+                    <Button
+                      size="small"
+                      icon={<PictureOutlined />}
+                      loading={uploadInlineImgMutation.isPending}
+                      onClick={() => inlineImgInputRef.current?.click()}
+                    >
+                      插入多模态图片资产（亦可在下方编辑器直接 Ctrl/Cmd+V 粘贴截图）
+                    </Button>
+                  </div>
+                )}
+                <Form.Item name="content" label="知识正文（支持 Markdown 与内嵌多模态图片）" rules={[{required: true, message: '请填写知识正文'}]}>
+                  <Input.TextArea
+                    rows={14}
+                    onPaste={(e) => {
+                      const files = e.clipboardData?.files
+                      if (isEditor && files && files.length > 0 && files[0]?.type.startsWith('image/')) {
+                        e.preventDefault()
+                        uploadInlineImgMutation.mutate(files[0])
+                      }
+                    }}
+                    placeholder="# 章节标题&#10;&#10;在此直接填写企业知识内容或粘贴截图，保存后自动按标题切分并构建图文混合索引..."
+                  />
+                </Form.Item>
+              </>
             )}
           </Form>
         </Space>
       </Drawer>
 
-      {/* 分块（Chunks）明细预览 Drawer */}
+      {/* 分块与多模态视觉资产明细预览 Drawer */}
       <Drawer
         open={Boolean(chunksDoc)}
-        title={`分块切片明细 · ${chunksDoc?.title ?? ''}`}
-        width={680}
+        title={`分块与多模态切片明细 · ${chunksDoc?.title ?? ''}`}
+        size="large"
         onClose={() => setChunksDoc(null)}
       >
         <List<WorkspaceChunk>
           loading={chunksQuery.isLoading}
-          dataSource={[...(chunksQuery.data?.items ?? [])]}
-          locale={{emptyText: '暂无已生效分块（文档可能仍在解析向量化队列中）'}}
+          dataSource={chunksDataSource}
+          locale={{emptyText: '暂无已生效分块（文档可能仍在多模态解析与向量化队列中）'}}
           renderItem={(chunk) => (
             <List.Item key={chunk.id}>
               <Card
                 size="small"
                 style={{width: '100%'}}
-                title={`分块 #${chunk.chunkIndex + 1}`}
+                title={(
+                  <Space size={6} wrap>
+                    <span>{`分块 #${chunk.chunkIndex + 1}`}</span>
+                    {chunk.modality && (
+                      <Tag color={chunk.modality === 'IMAGE' ? 'magenta' : chunk.modality === 'TABLE' ? 'orange' : 'default'}>
+                        {chunk.modality === 'IMAGE' ? '图片视觉' : chunk.modality === 'TABLE' ? '结构化表格' : '文本段落'}
+                      </Tag>
+                    )}
+                    {chunk.pageNo && <Tag color="blue">{`第 ${chunk.pageNo} 页`}</Tag>}
+                    {chunk.headingPath && <Tag>{chunk.headingPath}</Tag>}
+                  </Space>
+                )}
                 extra={(
                   <Space size={4}>
                     <Tag>{`${chunk.charCount} 字符`}</Tag>
@@ -935,9 +1082,14 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                   </Space>
                 )}
               >
-                <Typography.Paragraph style={{whiteSpace: 'pre-wrap', marginBottom: 0}}>
-                  {chunk.content}
-                </Typography.Paragraph>
+                <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
+                  {chunk.assetId && (
+                    <AuthAssetImage kbId={kbId} assetId={chunk.assetId} alt={`分块 #${chunk.chunkIndex + 1}`} />
+                  )}
+                  <Typography.Paragraph style={{whiteSpace: 'pre-wrap', marginBottom: 0, flex: 1}}>
+                    {chunk.content}
+                  </Typography.Paragraph>
+                </div>
               </Card>
             </List.Item>
           )}

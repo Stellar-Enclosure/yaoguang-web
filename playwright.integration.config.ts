@@ -181,8 +181,15 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
+function hasControlChar(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    if (s.charCodeAt(i) <= 0x1f) return true
+  }
+  return false
+}
+
 function text(value: unknown): string {
-  if (typeof value !== 'string' || !value || /[\u0000-\u001f]/.test(value)) rejected('XINGYUAN_INPUT_INVALID')
+  if (typeof value !== 'string' || !value || hasControlChar(value)) rejected('XINGYUAN_INPUT_INVALID')
   return value
 }
 

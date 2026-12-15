@@ -1,11 +1,17 @@
 import {PlusOutlined, ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, AutoComplete, Button, Form, Input, Modal, Select, Space, Tag, Typography} from 'antd'
+import {Alert, AutoComplete, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {knowledgeEgressPolicyValues} from '../../api/knowledge'
-import {workspaceApi, type KbVisibility, type WorkspaceKnowledgeBase} from '../../api/workspace'
+import {
+  workspaceApi,
+  type ChunkStrategy,
+  type KbScope,
+  type KbVisibility,
+  type WorkspaceKnowledgeBase,
+} from '../../api/workspace'
 import {GatewayApiError} from '../../api/client'
 import {useCapability} from '../../app/capabilities'
 import {useWritableFields} from '../../permissions/FieldCatalog'
@@ -16,8 +22,13 @@ interface CreateKbForm {
   description: string
   egressPolicy: string
   chatModel: string
+  visionModel?: string
   embeddingModel: string
   visibility: KbVisibility
+  officialPublic?: boolean
+  chunkStrategy: ChunkStrategy
+  chunkSize: number
+  chunkOverlap: number
 }
 
 const VISIBILITY_LABELS: Readonly<Record<KbVisibility, {label: string; color: string}>> = {
@@ -32,6 +43,20 @@ const VISIBILITY_OPTIONS = [
   {value: 'RESTRICTED', label: '机密隔离'},
 ] as const
 
+const SCOPE_FILTER_OPTIONS = [
+  {value: 'TENANT_PRIVATE', label: '本租户自有库'},
+  {value: 'PLATFORM_PUBLIC', label: '官方公共向量库 (control)'},
+] as const
+
+const CHUNK_STRATEGY_OPTIONS: ReadonlyArray<{value: ChunkStrategy; label: string}> = [
+  {value: 'AUTO', label: 'AUTO（按格式智能切分）'},
+  {value: 'MARKDOWN_HEADING', label: 'MARKDOWN_HEADING（标题层级切分）'},
+  {value: 'RECURSIVE', label: 'RECURSIVE（中英文语义递归切分）'},
+  {value: 'EXCEL_TABLE', label: 'EXCEL_TABLE（表头保持表格切分）'},
+  {value: 'QA_PAIR', label: 'QA_PAIR（问答对原子切分）'},
+  {value: 'TOKEN', label: 'TOKEN（固定窗口切分）'},
+]
+
 export const KnowledgeBasesPage = () => {
   const {embedded} = useEmbeddedWorkbench()
   const navigate = useNavigate()
@@ -41,12 +66,20 @@ export const KnowledgeBasesPage = () => {
 
   const [draftSearch, setDraftSearch] = useState('')
   const [search, setSearch] = useState('')
+  const [scopeFilter, setScopeFilter] = useState<KbScope | undefined>()
   const [visibilityFilter, setVisibilityFilter] = useState<KbVisibility | undefined>()
   const [pageNo, setPageNo] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [open, setOpen] = useState(false)
   const [aclTarget, setAclTarget] = useState<WorkspaceKnowledgeBase | null>(null)
   const [form] = Form.useForm<CreateKbForm>()
+
+  const myScopeQuery = useQuery({
+    queryKey: ['workspace', 'my-data-scope'],
+    queryFn: ({signal}) => workspaceApi.myDataScope(signal),
+    staleTime: 60_000,
+  })
+  const canMaintainPublic = Boolean(myScopeQuery.data?.canMaintainPlatformPublic)
 
   const bases = useQuery({
     queryKey: ['workspace', 'kbs', {search}],
@@ -82,7 +115,22 @@ export const KnowledgeBasesPage = () => {
   }, [modelsQuery.data])
 
   const create = useMutation({
-    mutationFn: (command: CreateKbForm) => workspaceApi.createKnowledgeBase(command),
+    mutationFn: (command: CreateKbForm) => {
+      const kbScope: KbScope = canMaintainPublic && command.officialPublic ? 'PLATFORM_PUBLIC' : 'TENANT_PRIVATE'
+      return workspaceApi.createKnowledgeBase({
+        name: command.name,
+        description: command.description,
+        egressPolicy: command.egressPolicy,
+        chatModel: command.chatModel,
+        visionModel: command.visionModel?.trim() || undefined,
+        embeddingModel: command.embeddingModel,
+        visibility: kbScope === 'PLATFORM_PUBLIC' ? 'PUBLIC_TENANT' : command.visibility,
+        kbScope,
+        chunkStrategy: command.chunkStrategy,
+        chunkSize: command.chunkSize,
+        chunkOverlap: command.chunkOverlap,
+      })
+    },
     retry: false,
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({queryKey: ['workspace', 'kbs']})
@@ -94,9 +142,13 @@ export const KnowledgeBasesPage = () => {
 
   const filteredItems = useMemo(() => {
     const list = bases.data?.items ?? []
-    if (!visibilityFilter) return list
-    return list.filter((item) => item.visibility === visibilityFilter)
-  }, [bases.data, visibilityFilter])
+    return list.filter((item) => {
+      const effectiveScope: KbScope = item.kbScope ?? 'TENANT_PRIVATE'
+      if (scopeFilter && effectiveScope !== scopeFilter) return false
+      if (visibilityFilter && item.visibility !== visibilityFilter) return false
+      return true
+    })
+  }, [bases.data, scopeFilter, visibilityFilter])
 
   const pagedItems = useMemo(() => {
     const start = (pageNo - 1) * pageSize
@@ -111,6 +163,7 @@ export const KnowledgeBasesPage = () => {
   const resetFilter = () => {
     setDraftSearch('')
     setSearch('')
+    setScopeFilter(undefined)
     setVisibilityFilter(undefined)
     setPageNo(1)
   }
@@ -151,6 +204,18 @@ export const KnowledgeBasesPage = () => {
                   setPageNo(1)
                 }
               }}
+            />,
+            <Select
+              key="kbScope"
+              allowClear
+              placeholder="库归属范围"
+              style={{width: '100%'}}
+              value={scopeFilter}
+              onChange={(v) => {
+                setScopeFilter(v)
+                setPageNo(1)
+              }}
+              options={[...SCOPE_FILTER_OPTIONS]}
             />,
             <Select
               key="visibility"
@@ -208,20 +273,33 @@ export const KnowledgeBasesPage = () => {
                 title: '知识库名称',
                 dataIndex: 'name',
                 fieldType: 'text',
-                width: 240,
-                render: (_, record) => (
-                  <Typography.Link strong onClick={() => navigate(`/knowledge/${record.id}`)}>
-                    {record.name}
-                  </Typography.Link>
-                ),
+                width: 280,
+                render: (_, record) => {
+                  const isOfficial = record.kbScope === 'PLATFORM_PUBLIC' || record.officialPublic
+                  return (
+                    <Space size={6} wrap>
+                      <Typography.Link strong onClick={() => navigate(`/knowledge/${record.id}`)}>
+                        {record.name}
+                      </Typography.Link>
+                      {isOfficial ? (
+                        <Tag color="geekblue" style={{margin: 0}}>官方公共</Tag>
+                      ) : (
+                        <Tag style={{margin: 0}}>本租户</Tag>
+                      )}
+                    </Space>
+                  )
+                },
               },
               {
                 title: '数据可见策略',
                 dataIndex: 'visibility',
                 fieldType: 'enum',
                 filterOptions: [...VISIBILITY_OPTIONS],
-                width: 150,
-                render: (v: KbVisibility) => {
+                width: 155,
+                render: (v: KbVisibility, r) => {
+                  if (r.kbScope === 'PLATFORM_PUBLIC' || r.officialPublic) {
+                    return <Tag color="cyan" style={{margin: 0}}>全平台租户只读</Tag>
+                  }
                   const cfg = VISIBILITY_LABELS[v] ?? VISIBILITY_LABELS.PRIVATE
                   return <Tag color={cfg.color} style={{margin: 0}}>{cfg.label}</Tag>
                 },
@@ -233,17 +311,21 @@ export const KnowledgeBasesPage = () => {
                 filterOptions: [
                   {value: 'MANAGER', label: 'MANAGER'},
                   {value: 'EDITOR', label: 'EDITOR'},
-                  {value: 'VIEWER', label: 'VIEWER'},
+                  {value: 'READER', label: 'READER'},
                 ],
-                width: 120,
-                render: (v: string) => <Tag color={v === 'MANAGER' ? 'gold' : v === 'EDITOR' ? 'blue' : 'default'} style={{margin: 0}}>{v}</Tag>,
+                width: 115,
+                render: (v: string) => (
+                  <Tag color={v === 'MANAGER' ? 'gold' : v === 'EDITOR' ? 'blue' : 'default'} style={{margin: 0}}>
+                    {v}
+                  </Tag>
+                ),
               },
               {
                 title: '目录数',
                 dataIndex: 'folderCount',
                 fieldType: 'number',
                 align: 'right',
-                width: 105,
+                width: 95,
                 mono: true,
               },
               {
@@ -251,16 +333,25 @@ export const KnowledgeBasesPage = () => {
                 dataIndex: 'documentCount',
                 fieldType: 'number',
                 align: 'right',
-                width: 105,
+                width: 95,
                 mono: true,
               },
               {
-                title: '分块数',
+                title: '分块 / 图片',
                 dataIndex: 'chunkCount',
                 fieldType: 'number',
                 align: 'right',
-                width: 105,
+                width: 125,
                 mono: true,
+                render: (_, r) => `${r.chunkCount} / ${r.assetCount ?? 0}`,
+              },
+              {
+                title: '切分策略',
+                dataIndex: 'chunkStrategy',
+                fieldType: 'text',
+                width: 140,
+                mono: true,
+                render: (_, r) => r.chunkStrategy ?? 'AUTO',
               },
               {
                 title: '向量模型',
@@ -271,11 +362,12 @@ export const KnowledgeBasesPage = () => {
                 render: (_, r) => `${r.embeddingModel}${r.dimensions ? ` (${r.dimensions}维)` : ''}`,
               },
               {
-                title: '对话模型',
+                title: '对话 / 视觉模型',
                 dataIndex: 'chatModel',
                 fieldType: 'text',
-                width: 160,
+                width: 170,
                 mono: true,
+                render: (_, r) => (r.visionModel ? `${r.chatModel} / ${r.visionModel}` : r.chatModel),
               },
               {
                 title: '出域策略',
@@ -285,23 +377,28 @@ export const KnowledgeBasesPage = () => {
                   {value: 'CLOUD_ALLOWED', label: 'CLOUD_ALLOWED'},
                   {value: 'LOCAL_ONLY', label: 'LOCAL_ONLY'},
                 ],
-                width: 140,
+                width: 135,
               },
               {
                 title: '操作',
                 key: 'actions',
                 isAction: true,
-                width: 160,
-                render: (_, r) => (
-                  <>
-                    <Button size="small" type="link" onClick={() => navigate(`/knowledge/${r.id}`)}>
-                      进入工作区
-                    </Button>
-                    <Button size="small" type="link" onClick={() => setAclTarget(r)}>
-                      数据权限
-                    </Button>
-                  </>
-                ),
+                width: 165,
+                render: (_, r) => {
+                  const isForeignPublicReadOnly = Boolean(r.readOnly && (r.kbScope === 'PLATFORM_PUBLIC' || r.officialPublic))
+                  return (
+                    <>
+                      <Button size="small" type="link" onClick={() => navigate(`/knowledge/${r.id}`)}>
+                        {isForeignPublicReadOnly ? '浏览工作区' : '进入工作区'}
+                      </Button>
+                      {!isForeignPublicReadOnly && (
+                        <Button size="small" type="link" onClick={() => setAclTarget(r)}>
+                          数据权限
+                        </Button>
+                      )}
+                    </>
+                  )
+                },
               },
             ]}
           />
@@ -311,6 +408,7 @@ export const KnowledgeBasesPage = () => {
       <Modal
         open={open}
         title="新建知识库"
+        width={620}
         okText="创建"
         onCancel={() => setOpen(false)}
         onOk={() => form.submit()}
@@ -332,7 +430,16 @@ export const KnowledgeBasesPage = () => {
           form={form}
           layout="vertical"
           onFinish={(values) => create.mutate(values)}
-          initialValues={{egressPolicy: 'CLOUD_ALLOWED', embeddingModel: 'bge-m3', visibility: 'PRIVATE', description: ''}}
+          initialValues={{
+            egressPolicy: 'CLOUD_ALLOWED',
+            embeddingModel: 'bge-m3',
+            visibility: 'PRIVATE',
+            officialPublic: false,
+            chunkStrategy: 'AUTO',
+            chunkSize: 800,
+            chunkOverlap: 120,
+            description: '',
+          }}
         >
           <Form.Item
             name="name"
@@ -344,29 +451,59 @@ export const KnowledgeBasesPage = () => {
           <Form.Item name="description" label="说明">
             <Input.TextArea aria-label="知识库说明" rows={2} maxLength={2000} showCount />
           </Form.Item>
-          <Form.Item name="visibility" label="数据可见策略" rules={[{required: true}]}>
-            <Select
-              options={[
-                {value: 'PRIVATE', label: '按组织/成员范围'},
-                {value: 'PUBLIC_TENANT', label: '全租户公开只读'},
-                {value: 'RESTRICTED', label: '机密隔离'},
-              ]}
-            />
+
+          {canMaintainPublic && (
+            <Form.Item
+              name="officialPublic"
+              label="设为官方公共能力向量库（仅 control 官方可维护，全平台所有租户只读可联合检索）"
+              valuePropName="checked"
+            >
+              <Switch checkedChildren="官方公共向量库" unCheckedChildren="control 自有私有库" />
+            </Form.Item>
+          )}
+
+          <Form.Item name="visibility" label="租户内数据可见策略" rules={[{required: true}]}>
+            <Select options={[...VISIBILITY_OPTIONS]} />
           </Form.Item>
+
+          <Space wrap style={{width: '100%'}}>
+            <Form.Item
+              name="embeddingModel"
+              label="嵌入模型"
+              style={{minWidth: 260, flex: 1}}
+              rules={[{required: true, message: '请选择或填写嵌入模型'}]}
+            >
+              <AutoComplete options={embeddingOptions} placeholder="选择或输入嵌入模型别名" />
+            </Form.Item>
+            <Form.Item
+              name="chatModel"
+              label="对话模型"
+              style={{minWidth: 260, flex: 1}}
+              rules={[{required: true, message: '请选择或填写对话模型'}]}
+            >
+              <AutoComplete options={chatOptions} placeholder="选择或输入对话模型别名" />
+            </Form.Item>
+          </Space>
+
           <Form.Item
-            name="embeddingModel"
-            label="嵌入模型"
-            rules={[{required: true, message: '请选择或填写嵌入模型'}]}
+            name="visionModel"
+            label="多模态视觉模型（可选，留空时若对话模型支持 OpenAI Vision 则自动复用）"
           >
-            <AutoComplete options={embeddingOptions} placeholder="选择或输入嵌入模型别名" />
+            <AutoComplete options={chatOptions} placeholder="例如 gpt-4o / qwen-vl-max（可选）" />
           </Form.Item>
-          <Form.Item
-            name="chatModel"
-            label="对话模型"
-            rules={[{required: true, message: '请选择或填写对话模型'}]}
-          >
-            <AutoComplete options={chatOptions} placeholder="选择或输入对话模型别名" />
-          </Form.Item>
+
+          <Space wrap style={{width: '100%'}}>
+            <Form.Item name="chunkStrategy" label="默认文档切分策略" style={{minWidth: 250, flex: 1}}>
+              <Select options={[...CHUNK_STRATEGY_OPTIONS]} />
+            </Form.Item>
+            <Form.Item name="chunkSize" label="分块大小（字符）">
+              <InputNumber min={128} max={4000} step={64} style={{width: 130}} />
+            </Form.Item>
+            <Form.Item name="chunkOverlap" label="重叠度">
+              <InputNumber min={0} max={1000} step={20} style={{width: 110}} />
+            </Form.Item>
+          </Space>
+
           <Form.Item name="egressPolicy" label="出域策略" rules={[{required: true}]}>
             <Select
               aria-label="出域策略"

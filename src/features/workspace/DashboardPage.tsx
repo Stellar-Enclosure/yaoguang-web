@@ -8,6 +8,7 @@ import {
   RightOutlined,
   TagsOutlined,
 } from '@ant-design/icons'
+import { useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   Alert,
@@ -259,7 +260,18 @@ function SvgDonutChart({
 
 export function DashboardPage() {
   const { t } = useYaoguangPageI18n('dashboard', DASHBOARD_FALLBACK)
+  const { embedded, requestNavigation } = useEmbeddedWorkbench()
   const navigate = useNavigate()
+  const openRoute = (target: string) => {
+    const qIndex = target.indexOf('?')
+    const path = qIndex >= 0 ? target.slice(0, qIndex) : target
+    const search = qIndex >= 0 ? target.slice(qIndex) : ''
+    if (embedded) {
+      requestNavigation('push', { path, search })
+      return
+    }
+    navigate(target)
+  }
   const [scopeFilter, setScopeFilter] = useState<'ALL' | 'TENANT_PRIVATE' | 'PLATFORM_PUBLIC'>('ALL')
   const [scaleMetric, setScaleMetric] = useState<'docs' | 'chunks' | 'folders'>('docs')
   const [breakdownDim, setBreakdownDim] = useState<'jobs' | 'visibility' | 'chunking'>('jobs')
@@ -429,7 +441,22 @@ export function DashboardPage() {
       dataIndex: 'kbName',
       key: 'kbName',
       ellipsis: true,
-      render: (val: string, row) => <Link to={`/knowledge/${encodeURIComponent(row.kbId)}`}>{val || row.kbId}</Link>,
+      render: (val: string, row) => {
+        const target = `/knowledge/${encodeURIComponent(row.kbId)}`
+        return (
+          <Link
+            to={target}
+            onClick={(e) => {
+              if (embedded) {
+                e.preventDefault()
+                openRoute(target)
+              }
+            }}
+          >
+            {val || row.kbId}
+          </Link>
+        )
+      },
     },
     {
       title: t('colJobStage'),
@@ -469,13 +496,24 @@ export function DashboardPage() {
       dataIndex: 'name',
       key: 'name',
       width: 220,
-      render: (name: string, kb) => (
-        <Link to={`/knowledge/${encodeURIComponent(kb.id)}`}>
-          <Typography.Text strong style={{ color: '#1677ff' }}>
-            {name}
-          </Typography.Text>
-        </Link>
-      ),
+      render: (name: string, kb) => {
+        const target = `/knowledge/${encodeURIComponent(kb.id)}`
+        return (
+          <Link
+            to={target}
+            onClick={(e) => {
+              if (embedded) {
+                e.preventDefault()
+                openRoute(target)
+              }
+            }}
+          >
+            <Typography.Text strong style={{ color: '#1677ff' }}>
+              {name}
+            </Typography.Text>
+          </Link>
+        )
+      },
     },
     {
       title: t('colScope'),
@@ -599,7 +637,7 @@ export function DashboardPage() {
               <Card
                 size="small"
                 extra={
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/knowledge')}>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/knowledge')}>
                     <RightOutlined />
                   </Button>
                 }
@@ -621,7 +659,7 @@ export function DashboardPage() {
               <Card
                 size="small"
                 extra={
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/knowledge')}>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/knowledge')}>
                     <RightOutlined />
                   </Button>
                 }
@@ -643,7 +681,7 @@ export function DashboardPage() {
               <Card
                 size="small"
                 extra={
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/retrieval')}>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/retrieval')}>
                     <RightOutlined />
                   </Button>
                 }
@@ -665,7 +703,7 @@ export function DashboardPage() {
               <Card
                 size="small"
                 extra={
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/wiki')}>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/wiki')}>
                     <RightOutlined />
                   </Button>
                 }
@@ -687,7 +725,7 @@ export function DashboardPage() {
               <Card
                 size="small"
                 extra={
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/categories')}>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/categories')}>
                     <RightOutlined />
                   </Button>
                 }
@@ -709,7 +747,7 @@ export function DashboardPage() {
               <Card
                 size="small"
                 extra={
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/jobs')}>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/jobs')}>
                     <RightOutlined />
                   </Button>
                 }
@@ -756,7 +794,16 @@ export function DashboardPage() {
                     {topKbs.map(({ kb, value }, idx) => (
                       <div key={kb.id}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2, gap: 8 }}>
-                          <Link to={`/knowledge/${encodeURIComponent(kb.id)}`} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <Link
+                            to={`/knowledge/${encodeURIComponent(kb.id)}`}
+                            onClick={(e) => {
+                              if (embedded) {
+                                e.preventDefault()
+                                openRoute(`/knowledge/${encodeURIComponent(kb.id)}`)
+                              }
+                            }}
+                            style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                          >
                             {kb.name}
                           </Link>
                           <Typography.Text strong>{value.toLocaleString()}</Typography.Text>
@@ -811,7 +858,7 @@ export function DashboardPage() {
                 style={{ height: '100%' }}
                 title={t('categoryRankTitle')}
                 extra={
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/categories')}>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/categories')}>
                     {t('viewAll')}
                   </Button>
                 }
@@ -853,7 +900,7 @@ export function DashboardPage() {
                 style={{ height: '100%' }}
                 title={t('recentJobsTitle')}
                 extra={
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/jobs')}>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/jobs')}>
                     {t('viewAll')}
                   </Button>
                 }
@@ -876,7 +923,7 @@ export function DashboardPage() {
             size="small"
             title={t('kbTableTitle')}
             extra={
-              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/knowledge')}>
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openRoute('/knowledge')}>
                 {t('viewAll')}
               </Button>
             }

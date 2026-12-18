@@ -295,7 +295,6 @@ describe('KnowledgeAssistantPage', () => {
     expect(matchYaoguangRoute('/assistant/knowledge')?.route.id).toBe('yaoguang.assistant.knowledge')
     const catalog = buildYaoguangCatalogPages({allows: () => true})
     expect(catalog.map((page) => page.pattern)).toEqual([
-      '/dashboard',
       '/knowledge',
       '/categories',
       '/wiki',

@@ -109,7 +109,7 @@ describe('Yaoguang Tianquan session bridge', () => {
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('field-catalog'))).toBe(false)
   })
 
-  it('maps /workbench presentation to /dashboard inside Portal EmbeddedWorkbench', async () => {
+  it('renders analytics report directly on /workbench presentation inside Portal EmbeddedWorkbench', async () => {
     localStorage.setItem(TIANQUAN_TOKEN_KEY, 'tq_test_yaoguang_workbench')
     const fetcher = vi.fn<typeof fetch>(async (input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url

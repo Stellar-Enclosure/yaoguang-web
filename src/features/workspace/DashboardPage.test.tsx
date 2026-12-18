@@ -11,7 +11,7 @@ function renderDashboard() {
   })
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={['/workbench']}>
         <DashboardPage />
       </MemoryRouter>
     </QueryClientProvider>,

@@ -4,12 +4,14 @@ import 'antd/dist/reset.css'
 import {AdminThemeProvider, I18nProvider, initI18n, injectTokens} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {App} from './app/App'
 import {workspaceOAuth} from './auth/authTransport'
+import {readStoredYaoguangLocale} from './i18n/tianshuI18n'
 
 injectTokens()
 
 initI18n({
   defaultNS: 'common',
-  resources: { 'zh-CN': {} },
+  lng: readStoredYaoguangLocale(),
+  resources: {'zh-CN': {}, 'en-US': {}},
 })
 
 interface WujieRuntimeWindow extends Window {

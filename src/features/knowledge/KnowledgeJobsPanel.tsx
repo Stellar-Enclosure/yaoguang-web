@@ -6,8 +6,57 @@ import {knowledgeApi, knowledgeJobStatusValues, type KnowledgeJob} from '../../a
 import {GatewayApiError} from '../../api/client'
 import {useCapability} from '../../app/capabilities'
 import {LoadingBlock, QueryFailure} from '../../components/QueryState'
+import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
+
+const KNOWLEDGE_JOBS_FALLBACK = {
+  'zh-CN': {
+    statusFilterAria: '任务状态筛选',
+    allStatuses: '全部状态',
+    refreshJobs: '刷新任务',
+    retryFailed: '重试失败',
+    retryConflict: '任务版本已变化，请刷新后再决定',
+    colJobId: '任务 ID',
+    colType: '类型',
+    colResource: '关联资源',
+    colStatus: '状态',
+    colStage: '阶段',
+    colAttempt: '尝试',
+    colErrorCode: '错误码',
+    colActions: '操作',
+    missingWriteCap: '当前账号缺少 yuheng:knowledge:write 能力',
+    retryJob: '重试任务',
+    progressTitle: '任务进度',
+    refreshProgress: '刷新进度',
+    loading: '加载中',
+    attemptCount: '尝试次数',
+    updatedAt: '更新时间',
+  },
+  'en-US': {
+    statusFilterAria: 'Filter by job status',
+    allStatuses: 'All statuses',
+    refreshJobs: 'Refresh Jobs',
+    retryFailed: 'Retry failed',
+    retryConflict: 'Job revision has changed. Please refresh and try again.',
+    colJobId: 'Job ID',
+    colType: 'Type',
+    colResource: 'Resource',
+    colStatus: 'Status',
+    colStage: 'Stage',
+    colAttempt: 'Attempts',
+    colErrorCode: 'Error Code',
+    colActions: 'Actions',
+    missingWriteCap: 'Current account lacks yuheng:knowledge:write capability',
+    retryJob: 'Retry Job',
+    progressTitle: 'Job Progress',
+    refreshProgress: 'Refresh Progress',
+    loading: 'Loading',
+    attemptCount: 'Attempts',
+    updatedAt: 'Updated At',
+  },
+} as const
 
 export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
+  const {t} = useYaoguangPageI18n('knowledge_jobs', KNOWLEDGE_JOBS_FALLBACK)
   const queryClient = useQueryClient()
   const retryFields = useWritableFields('KnowledgeRetryCommandDTO')
   const canRetry = useCapability('yaoguang.button.KnowledgeJobsPanel.canRetry') && retryFields
@@ -40,25 +89,27 @@ export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
   const retryConflict = retry.error instanceof GatewayApiError && retry.error.status === 409
 
   return (
-    <Space direction="vertical" size="middle" style={{width: '100%'}}>
+    <Space orientation="vertical" size="middle" style={{width: '100%'}}>
       <Space wrap>
         <Select
           allowClear
-          aria-label="任务状态筛选"
-          placeholder="全部状态"
+          aria-label={t('statusFilterAria')}
+          placeholder={t('allStatuses')}
           value={status}
           style={{minWidth: 180}}
           onChange={setStatus}
           options={knowledgeJobStatusValues.map((value) => ({value, label: value}))}
         />
-        <Button aria-label="刷新任务" loading={jobs.isFetching} onClick={() => void jobs.refetch()}>刷新任务</Button>
+        <Button aria-label={t('refreshJobs')} loading={jobs.isFetching} onClick={() => void jobs.refetch()}>
+          {t('refreshJobs')}
+        </Button>
       </Space>
       {retry.isError && (
         <Alert
           type="error"
           showIcon
-          title={retry.error instanceof Error ? retry.error.message : '重试失败'}
-          description={retryConflict ? '任务版本已变化，请刷新后再决定' : undefined}
+          title={retry.error instanceof Error ? retry.error.message : t('retryFailed')}
+          description={retryConflict ? t('retryConflict') : undefined}
         />
       )}
       <Table<KnowledgeJob>
@@ -67,27 +118,27 @@ export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
         pagination={{total: jobs.data?.total ?? 0, pageSize: 20}}
         onRow={(record) => ({onClick: () => setSelectedJobId(record.id)})}
         columns={[
-          {title: '任务 ID', dataIndex: 'id'},
-          {title: '类型', dataIndex: 'type'},
-          {title: '关联资源', dataIndex: 'resourceId'},
-          {title: '状态', dataIndex: 'status'},
-          {title: '阶段', dataIndex: 'stage'},
-          {title: '尝试', dataIndex: 'attempt'},
+          {title: t('colJobId'), dataIndex: 'id'},
+          {title: t('colType'), dataIndex: 'type'},
+          {title: t('colResource'), dataIndex: 'resourceId'},
+          {title: t('colStatus'), dataIndex: 'status'},
+          {title: t('colStage'), dataIndex: 'stage'},
+          {title: t('colAttempt'), dataIndex: 'attempt'},
           {
-            title: '错误码',
+            title: t('colErrorCode'),
             dataIndex: 'errorCode',
             render: (value: string | null) => value ?? '—',
           },
           {
-            title: '操作',
+            title: t('colActions'),
             render: (_, record) => (
               <Button
                 size="small"
                 disabled={!canRetry || record.status !== 'FAILED' || retry.isPending}
-                title={canRetry ? undefined : '当前账号缺少 yuheng:knowledge:write 能力'}
+                title={canRetry ? undefined : t('missingWriteCap')}
                 onClick={() => retry.mutate(record)}
               >
-                重试任务
+                {t('retryJob')}
               </Button>
             ),
           },
@@ -95,18 +146,22 @@ export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
       />
       {selectedJobId && (
         <Descriptions
-          title="任务进度"
-          extra={<Button aria-label="刷新进度" loading={job.isFetching} onClick={() => void job.refetch()}>刷新进度</Button>}
+          title={t('progressTitle')}
+          extra={
+            <Button aria-label={t('refreshProgress')} loading={job.isFetching} onClick={() => void job.refetch()}>
+              {t('refreshProgress')}
+            </Button>
+          }
           bordered
           size="small"
           column={2}
           items={[
-            {key: 'id', label: '任务 ID', children: job.data?.id ?? selectedJobId},
-            {key: 'status', label: '状态', children: job.data?.status ?? '加载中'},
-            {key: 'stage', label: '阶段', children: job.data?.stage ?? '—'},
-            {key: 'attempt', label: '尝试次数', children: job.data ? `${job.data.attempt} / 3` : '—'},
-            {key: 'error', label: '错误码', children: job.data?.errorCode ?? '—'},
-            {key: 'updated', label: '更新时间', children: job.data?.updatedAt ?? '—'},
+            {key: 'id', label: t('colJobId'), children: job.data?.id ?? selectedJobId},
+            {key: 'status', label: t('colStatus'), children: job.data?.status ?? t('loading')},
+            {key: 'stage', label: t('colStage'), children: job.data?.stage ?? '—'},
+            {key: 'attempt', label: t('attemptCount'), children: job.data ? `${job.data.attempt} / 3` : '—'},
+            {key: 'error', label: t('colErrorCode'), children: job.data?.errorCode ?? '—'},
+            {key: 'updated', label: t('updatedAt'), children: job.data?.updatedAt ?? '—'},
           ]}
         />
       )}

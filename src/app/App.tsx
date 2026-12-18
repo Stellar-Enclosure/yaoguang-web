@@ -8,6 +8,7 @@ import {
 } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {allowsSnapshotRequirement} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {Button, ConfigProvider, Result} from 'antd'
+import enUS from 'antd/locale/en_US'
 import zhCN from 'antd/locale/zh_CN'
 import {lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode} from 'react'
 import {
@@ -26,6 +27,7 @@ import {LoginPage} from '../auth/LoginPage'
 import {LOGIN_CALLBACK, POPUP_CALLBACK, STANDALONE_LOGIN, workspaceOAuth} from '../auth/authTransport'
 import {RequireAuth, RequireCapability} from '../auth/RouteGuards'
 import {LoadingBlock} from '../components/QueryState'
+import {useYaoguangLocale, useYaoguangPageI18n} from '../i18n/tianshuI18n'
 import {AdminLayout} from '../layouts/AdminLayout'
 import {resources} from '../permissions/resources'
 import {
@@ -88,7 +90,45 @@ const WorkspaceAuthBoundary = () => {
     </AuthProvider>
   )
 }
+const APP_SHELL_FALLBACK = {
+  'zh-CN': {
+    oauthFailed: '统一身份回调失败',
+    oauthDone: '授权完成，可以关闭此窗口',
+    oauthPending: '正在完成统一身份授权',
+    backToYaoguang: '返回摇光',
+    standaloneLoginFailed: '统一身份登录失败',
+    standaloneLoginTitle: '登录摇光工作区',
+    ssoLoginBtn: '使用统一身份登录',
+    pageLoadFailed: '页面加载失败',
+    pageLoadFailedSub: '请返回上一页或刷新。',
+    notFoundSub: '页面不存在',
+  },
+  'en-US': {
+    oauthFailed: 'SSO callback failed',
+    oauthDone: 'Authorization completed. You may close this window.',
+    oauthPending: 'Completing SSO authorization...',
+    backToYaoguang: 'Back to Yaoguang',
+    standaloneLoginFailed: 'SSO sign-in failed',
+    standaloneLoginTitle: 'Sign in to Yaoguang Workspace',
+    ssoLoginBtn: 'Sign in with SSO',
+    pageLoadFailed: 'Failed to load page',
+    pageLoadFailedSub: 'Please go back or refresh.',
+    notFoundSub: 'Page not found',
+  },
+} as const
+
+function RouteErrorResult() {
+  const {t} = useYaoguangPageI18n('app_shell', APP_SHELL_FALLBACK)
+  return <Result status="error" title={t('pageLoadFailed')} subTitle={t('pageLoadFailedSub')} />
+}
+
+function NotFoundResult() {
+  const {t} = useYaoguangPageI18n('app_shell', APP_SHELL_FALLBACK)
+  return <Result status="404" title="404" subTitle={t('notFoundSub')} />
+}
+
 function OAuthCallback({popup = false}: {readonly popup?: boolean}) {
+  const {t} = useYaoguangPageI18n('app_shell', APP_SHELL_FALLBACK)
   const [url] = useState(() => window.location.href)
   const [status, setStatus] = useState<'pending' | 'done' | 'failed'>('pending')
   const navigate = useNavigate()
@@ -101,12 +141,13 @@ function OAuthCallback({popup = false}: {readonly popup?: boolean}) {
     }, () => {if (active) setStatus('failed')})
     return () => {active = false}
   }, [url, popup, navigate])
-  const title = status === 'failed' ? '统一身份回调失败' : status === 'done' ? '授权完成，可以关闭此窗口' : '正在完成统一身份授权'
+  const title = status === 'failed' ? t('oauthFailed') : status === 'done' ? t('oauthDone') : t('oauthPending')
   return <Result status={status === 'failed' ? 'error' : 'info'} title={title}
-    extra={status === 'failed' && !popup ? <Link to="/login">返回摇光</Link> : undefined} />
+    extra={status === 'failed' && !popup ? <Link to="/login">{t('backToYaoguang')}</Link> : undefined} />
 }
 
 function StandaloneLogin() {
+  const {t} = useYaoguangPageI18n('app_shell', APP_SHELL_FALLBACK)
   const {registrationId = ''} = useParams()
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -117,8 +158,8 @@ function StandaloneLogin() {
     catch { setFailed(true) }
     finally { setPending(false) }
   }
-  return <Result status={failed ? 'error' : 'info'} title={failed ? '统一身份登录失败' : '登录摇光工作区'}
-    extra={<Button type="primary" loading={pending} onClick={() => void start()}>使用统一身份登录</Button>} />
+  return <Result status={failed ? 'error' : 'info'} title={failed ? t('standaloneLoginFailed') : t('standaloneLoginTitle')}
+    extra={<Button type="primary" loading={pending} onClick={() => void start()}>{t('ssoLoginBtn')}</Button>} />
 }
 
 const router = createBrowserRouter([
@@ -130,7 +171,7 @@ const router = createBrowserRouter([
   {
     path: '/',
     element: <AdminLayout><RequireAuth><Outlet /></RequireAuth></AdminLayout>,
-    errorElement: <Result status="error" title="页面加载失败" subTitle="请返回上一页或刷新。" />,
+    errorElement: <RouteErrorResult />,
     children: [
       {index: true, element: <Navigate replace to="/knowledge" />},
       {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},
@@ -142,7 +183,7 @@ const router = createBrowserRouter([
       {path: 'retrieval', element: guarded('yaoguang.page.knowledge', <RetrievalLabPage />)},
       {path: 'jobs', element: guarded('yaoguang.page.knowledge', <GlobalJobsPage />)},
       {path: 'assistant/knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeAssistantPage />)},
-      {path: '*', element: <Result status="404" title="404" subTitle="页面不存在" />},
+      {path: '*', element: <NotFoundResult />},
     ],
   },
 ]}], {basename: basePath})
@@ -169,14 +210,18 @@ const appConsoleRequirement =
 const YaoguangWorkbenchBridge = ({workbenchHost}: {readonly workbenchHost: WorkbenchHost}) => {
   const auth = useAuth()
   const navigate = useNavigate()
+  const {locale} = useYaoguangLocale()
 
   const pages = useMemo(() => {
     if (!auth.authorization) return []
     const {snapshot, binding} = auth.authorization
-    return buildYaoguangCatalogPages({
-      allows: (requirement: unknown) => allowsSnapshotRequirement(snapshot, binding, requirement),
-    })
-  }, [auth.authorization])
+    return buildYaoguangCatalogPages(
+      {
+        allows: (requirement: unknown) => allowsSnapshotRequirement(snapshot, binding, requirement),
+      },
+      locale,
+    )
+  }, [auth.authorization, locale])
 
   const status = useMemo(() => {
     if (auth.loading || auth.permissionExpired) return 'authorizing' as const
@@ -226,7 +271,7 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
       children: [
         {
           element: <YaoguangWorkbenchBridge workbenchHost={workbenchHost} />,
-          errorElement: <Result status="error" title="页面加载失败" subTitle="请返回上一页或刷新。" />,
+          errorElement: <RouteErrorResult />,
           children: [
             {path: '/login', element: <LoginPage />},
             {
@@ -245,7 +290,7 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
                 {path: 'retrieval', element: guarded('yaoguang.page.knowledge', <RetrievalLabPage />)},
                 {path: 'jobs', element: guarded('yaoguang.page.knowledge', <GlobalJobsPage />)},
                 {path: 'assistant/knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeAssistantPage />)},
-                {path: '*', element: <Result status="404" title="404" subTitle="页面不存在" />},
+                {path: '*', element: <NotFoundResult />},
               ],
             },
           ],
@@ -258,11 +303,12 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
 }
 
 export const App = ({workbenchHost}: {readonly workbenchHost?: WorkbenchHost} = {}) => {
+  const {isEn} = useYaoguangLocale()
   const resolvedWorkbenchHost = workbenchHost ?? (window as WujieWorkbenchWindow).$wujie?.props?.workbenchHost
 
   return (
     <ConfigProvider
-      locale={zhCN}
+      locale={isEn ? enUS : zhCN}
       theme={{
         token: {
           colorPrimary: '#3157d5',

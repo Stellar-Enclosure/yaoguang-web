@@ -4,10 +4,86 @@ import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-encl
 import {Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {workspaceApi, type WorkspaceCategory} from '../../api/workspace'
+import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
 
 interface CategoryTreeNode extends WorkspaceCategory {
   children?: CategoryTreeNode[]
 }
+
+const CATEGORIES_FALLBACK = {
+  'zh-CN': {
+    pageTitle: '知识分类字典',
+    deleteFailed: '删除失败',
+    searchPlaceholder: '分类名称或编码',
+    statusPlaceholder: '状态',
+    statusActive: '启用',
+    statusDisabled: '停用',
+    createBtn: '新建分类',
+    refreshBtn: '刷新',
+    emptyText: '暂无知识分类',
+    colName: '分类名称',
+    colCode: '分类编码',
+    colDesc: '说明',
+    colSortOrder: '排序',
+    colDocCount: '关联文档数',
+    colStatus: '状态',
+    colActions: '操作',
+    actionAddChild: '新建子分类',
+    actionEdit: '编辑',
+    confirmDelete: '确认删除该分类？',
+    actionDelete: '删除',
+    modalEditTitle: '编辑分类 · {name}',
+    modalNewChildTitle: '新建子分类',
+    modalNewTitle: '新建分类',
+    saveFailed: '保存失败',
+    fieldNameLabel: '分类名称',
+    fieldNameRequired: '请输入分类名称',
+    fieldNamePlaceholder: '请输入分类名称',
+    fieldCodeLabel: '分类编码（留空自动生成）',
+    fieldCodePlaceholder: '例如：RD_ARCH',
+    fieldParentLabel: '上级分类',
+    fieldParentPlaceholder: '留空为根分类',
+    fieldDescLabel: '分类说明',
+    fieldSortOrderLabel: '排序值',
+    fieldStatusLabel: '状态',
+  },
+  'en-US': {
+    pageTitle: 'Categories',
+    deleteFailed: 'Delete failed',
+    searchPlaceholder: 'Category name or code',
+    statusPlaceholder: 'Status',
+    statusActive: 'Active',
+    statusDisabled: 'Disabled',
+    createBtn: 'New Category',
+    refreshBtn: 'Refresh',
+    emptyText: 'No categories',
+    colName: 'Category Name',
+    colCode: 'Code',
+    colDesc: 'Description',
+    colSortOrder: 'Sort Order',
+    colDocCount: 'Documents',
+    colStatus: 'Status',
+    colActions: 'Actions',
+    actionAddChild: 'Add Subcategory',
+    actionEdit: 'Edit',
+    confirmDelete: 'Delete this category?',
+    actionDelete: 'Delete',
+    modalEditTitle: 'Edit Category · {name}',
+    modalNewChildTitle: 'New Subcategory',
+    modalNewTitle: 'New Category',
+    saveFailed: 'Save failed',
+    fieldNameLabel: 'Category Name',
+    fieldNameRequired: 'Please enter a category name',
+    fieldNamePlaceholder: 'Enter category name',
+    fieldCodeLabel: 'Category Code (auto-generated if blank)',
+    fieldCodePlaceholder: 'e.g. RD_ARCH',
+    fieldParentLabel: 'Parent Category',
+    fieldParentPlaceholder: 'Leave empty for root category',
+    fieldDescLabel: 'Description',
+    fieldSortOrderLabel: 'Sort Order',
+    fieldStatusLabel: 'Status',
+  },
+} as const
 
 const buildCategoryTree = (items: readonly WorkspaceCategory[]): CategoryTreeNode[] => {
   const byId = new Map<string, CategoryTreeNode>()
@@ -27,6 +103,7 @@ const buildCategoryTree = (items: readonly WorkspaceCategory[]): CategoryTreeNod
 }
 
 export const CategoriesPage = () => {
+  const {t} = useYaoguangPageI18n('categories', CATEGORIES_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKeyword, setDraftKeyword] = useState('')
@@ -125,14 +202,19 @@ export const CategoriesPage = () => {
     setPageNo(1)
   }
 
+  const statusOptions = useMemo(() => [
+    {value: 'ACTIVE' as const, label: t('statusActive')},
+    {value: 'DISABLED' as const, label: t('statusDisabled')},
+  ], [t])
+
   return (
     <div style={{flex: '1 1 0%', display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0}}>
-      {!embedded && <Typography.Title level={4} style={{marginTop: 0, marginBottom: 12}}>知识分类字典</Typography.Title>}
+      {!embedded && <Typography.Title level={4} style={{marginTop: 0, marginBottom: 12}}>{t('pageTitle')}</Typography.Title>}
       {remove.isError && (
-        <Alert type="error" showIcon style={{marginBottom: 12}} title={remove.error instanceof Error ? remove.error.message : '删除失败'} />
+        <Alert type="error" showIcon style={{marginBottom: 12}} title={remove.error instanceof Error ? remove.error.message : t('deleteFailed')} />
       )}
       <WorkspaceList
-        ariaLabel="知识分类字典"
+        ariaLabel={t('pageTitle')}
         preserveTableOnEmpty
         search={{
           onSearch: applyFilter,
@@ -142,7 +224,7 @@ export const CategoriesPage = () => {
             <Input
               key="keyword"
               allowClear
-              placeholder="分类名称或编码"
+              placeholder={t('searchPlaceholder')}
               value={draftKeyword}
               onChange={(e) => {
                 setDraftKeyword(e.target.value)
@@ -155,27 +237,24 @@ export const CategoriesPage = () => {
             <Select
               key="status"
               allowClear
-              placeholder="状态"
+              placeholder={t('statusPlaceholder')}
               style={{width: '100%'}}
               value={statusFilter}
               onChange={(v) => {
                 setStatusFilter(v)
                 setPageNo(1)
               }}
-              options={[
-                {value: 'ACTIVE', label: '启用'},
-                {value: 'DISABLED', label: '停用'},
-              ]}
+              options={[...statusOptions]}
             />,
           ],
         }}
         actions={(
           <Space wrap>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => openCreate(null)}>
-              新建分类
+              {t('createBtn')}
             </Button>
             <Button icon={<ReloadOutlined />} onClick={() => void categoriesQuery.refetch()}>
-              刷新
+              {t('refreshBtn')}
             </Button>
           </Space>
         )}
@@ -205,16 +284,16 @@ export const CategoriesPage = () => {
           <WorkspaceTable<CategoryTreeNode>
             rowKey="id"
             loading={categoriesQuery.isLoading}
-            locale={{emptyText: '暂无知识分类'}}
+            locale={{emptyText: t('emptyText')}}
             dataSource={pagedTree}
             expandable={{defaultExpandAllRows: true}}
             columns={[
-              {title: '分类名称', dataIndex: 'name', fieldType: 'text', width: 220, strong: true},
-              {title: '分类编码', dataIndex: 'code', fieldType: 'text', width: 160, code: true},
-              {title: '说明', dataIndex: 'description', fieldType: 'text', width: 260},
-              {title: '排序', dataIndex: 'sortOrder', fieldType: 'number', align: 'right', width: 95, mono: true},
+              {title: t('colName'), dataIndex: 'name', fieldType: 'text', width: 220, strong: true},
+              {title: t('colCode'), dataIndex: 'code', fieldType: 'text', width: 160, code: true},
+              {title: t('colDesc'), dataIndex: 'description', fieldType: 'text', width: 260},
+              {title: t('colSortOrder'), dataIndex: 'sortOrder', fieldType: 'number', align: 'right', width: 95, mono: true},
               {
-                title: '关联文档数',
+                title: t('colDocCount'),
                 dataIndex: 'documentCount',
                 fieldType: 'number',
                 align: 'right',
@@ -222,27 +301,28 @@ export const CategoriesPage = () => {
                 mono: true,
               },
               {
-                title: '状态',
+                title: t('colStatus'),
                 dataIndex: 'status',
                 fieldType: 'enum',
-                filterOptions: [
-                  {value: 'ACTIVE', label: '启用'},
-                  {value: 'DISABLED', label: '停用'},
-                ],
+                filterOptions: [...statusOptions],
                 width: 100,
-                render: (v: string) => <Tag color={v === 'ACTIVE' ? 'green' : 'default'} style={{margin: 0}}>{v === 'ACTIVE' ? '启用' : '停用'}</Tag>,
+                render: (v: string) => (
+                  <Tag color={v === 'ACTIVE' ? 'green' : 'default'} style={{margin: 0}}>
+                    {v === 'ACTIVE' ? t('statusActive') : t('statusDisabled')}
+                  </Tag>
+                ),
               },
               {
-                title: '操作',
+                title: t('colActions'),
                 key: 'actions',
                 isAction: true,
-                width: 210,
+                width: 230,
                 render: (_, record) => (
                   <>
-                    <Button size="small" type="link" onClick={() => openCreate(record.id)}>新建子分类</Button>
-                    <Button size="small" type="link" disabled={!record.canEdit} onClick={() => openEdit(record)}>编辑</Button>
-                    <Popconfirm title="确认删除该分类？" onConfirm={() => remove.mutate(record.id)} disabled={!record.canEdit}>
-                      <Button size="small" type="link" danger disabled={!record.canEdit}>删除</Button>
+                    <Button size="small" type="link" onClick={() => openCreate(record.id)}>{t('actionAddChild')}</Button>
+                    <Button size="small" type="link" disabled={!record.canEdit} onClick={() => openEdit(record)}>{t('actionEdit')}</Button>
+                    <Popconfirm title={t('confirmDelete')} onConfirm={() => remove.mutate(record.id)} disabled={!record.canEdit}>
+                      <Button size="small" type="link" danger disabled={!record.canEdit}>{t('actionDelete')}</Button>
                     </Popconfirm>
                   </>
                 ),
@@ -254,42 +334,42 @@ export const CategoriesPage = () => {
 
       <Modal
         open={modalOpen}
-        title={editing ? `编辑分类 · ${editing.name}` : (defaultParentId ? '新建子分类' : '新建分类')}
+        title={editing ? t('modalEditTitle', {name: editing.name}) : (defaultParentId ? t('modalNewChildTitle') : t('modalNewTitle'))}
         onCancel={() => { setModalOpen(false); setEditing(null) }}
         onOk={() => form.submit()}
         confirmLoading={save.isPending}
         destroyOnHidden
       >
         {save.isError && (
-          <Alert type="error" showIcon style={{marginBottom: 12}} title={save.error instanceof Error ? save.error.message : '保存失败'} />
+          <Alert type="error" showIcon style={{marginBottom: 12}} title={save.error instanceof Error ? save.error.message : t('saveFailed')} />
         )}
         <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>
-          <Form.Item name="name" label="分类名称" rules={[{required: true, message: '请输入分类名称'}]}>
-            <Input placeholder="请输入分类名称" maxLength={128} />
+          <Form.Item name="name" label={t('fieldNameLabel')} rules={[{required: true, message: t('fieldNameRequired')}]}>
+            <Input placeholder={t('fieldNamePlaceholder')} maxLength={128} />
           </Form.Item>
           {!editing && (
             <>
-              <Form.Item name="code" label="分类编码（留空自动生成）">
-                <Input placeholder="例如：RD_ARCH" maxLength={64} />
+              <Form.Item name="code" label={t('fieldCodeLabel')}>
+                <Input placeholder={t('fieldCodePlaceholder')} maxLength={64} />
               </Form.Item>
-              <Form.Item name="parentId" label="上级分类">
+              <Form.Item name="parentId" label={t('fieldParentLabel')}>
                 <Select
                   allowClear
-                  placeholder="留空为根分类"
+                  placeholder={t('fieldParentPlaceholder')}
                   options={(categoriesQuery.data?.items ?? []).map((c) => ({value: c.id, label: `${c.name} (${c.code})`}))}
                 />
               </Form.Item>
             </>
           )}
-          <Form.Item name="description" label="分类说明">
+          <Form.Item name="description" label={t('fieldDescLabel')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
-          <Form.Item name="sortOrder" label="排序值">
+          <Form.Item name="sortOrder" label={t('fieldSortOrderLabel')}>
             <InputNumber min={0} max={9999} style={{width: '100%'}} />
           </Form.Item>
           {editing && (
-            <Form.Item name="status" label="状态">
-              <Select options={[{value: 'ACTIVE', label: '启用'}, {value: 'DISABLED', label: '停用'}]} />
+            <Form.Item name="status" label={t('fieldStatusLabel')}>
+              <Select options={[...statusOptions]} />
             </Form.Item>
           )}
         </Form>

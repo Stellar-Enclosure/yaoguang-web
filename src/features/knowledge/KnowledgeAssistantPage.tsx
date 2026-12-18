@@ -7,6 +7,7 @@ import {knowledgeApi, type KnowledgeAnswer, type KnowledgeCitation} from '../../
 import {useAuth} from '../../auth/AuthContext'
 import {useCapability} from '../../app/capabilities'
 import {LoadingBlock, QueryFailure} from '../../components/QueryState'
+import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
 import {KnowledgeAnswerPanel} from './KnowledgeAnswerPanel'
 
 interface AssistantTurn {
@@ -17,19 +18,49 @@ interface AssistantTurn {
 
 interface AssistantSession {
   readonly id: string
-  readonly title: string
+  readonly index: number
   readonly kbId?: string
   readonly turns: readonly AssistantTurn[]
 }
 
+const KNOWLEDGE_ASSISTANT_FALLBACK = {
+  'zh-CN': {
+    noAccessAlert: '无权访问知识助手（缺少 yuheng:knowledge:read 能力）',
+    sessionsTitle: '知识会话',
+    newSession: '新建会话',
+    sessionLabel: '会话 {index}',
+    targetKb: '目标知识库',
+    selectKbAria: '选择知识库',
+    selectKbPlaceholder: '选择已授权知识库',
+    emptyKb: '暂无可用知识库，请先在知识库中获得成员授权。',
+    transcriptTitle: '{session} · 对话记录',
+    citationsCount: '引用 {count} 条',
+    panelTitle: '授权知识问答助手',
+  },
+  'en-US': {
+    noAccessAlert: 'No permission to access Knowledge Assistant (missing yuheng:knowledge:read)',
+    sessionsTitle: 'Sessions',
+    newSession: 'New Session',
+    sessionLabel: 'Session {index}',
+    targetKb: 'Target Knowledge Base',
+    selectKbAria: 'Select knowledge base',
+    selectKbPlaceholder: 'Select an authorized knowledge base',
+    emptyKb: 'No accessible knowledge bases. Request membership in a knowledge base first.',
+    transcriptTitle: '{session} · Transcript',
+    citationsCount: '{count} citations',
+    panelTitle: 'Authorized Knowledge Assistant',
+  },
+} as const
+
 const createEmptySession = (index: number, kbId?: string): AssistantSession => ({
   id: `session-${index}`,
-  title: `会话 ${index}`,
+  index,
   kbId,
   turns: [],
 })
 
 export const KnowledgeAssistantPage = () => {
+  const {t} = useYaoguangPageI18n('knowledge_assistant', KNOWLEDGE_ASSISTANT_FALLBACK)
   const {embedded, requestNavigation} = useEmbeddedWorkbench()
   const navigate = useNavigate()
   const auth = useAuth()
@@ -53,7 +84,7 @@ export const KnowledgeAssistantPage = () => {
       <Alert
         type="warning"
         showIcon
-        title="无权访问知识助手（缺少 yuheng:knowledge:read 能力）"
+        title={t('noAccessAlert')}
       />
     )
   }
@@ -72,6 +103,7 @@ export const KnowledgeAssistantPage = () => {
     : kbItems[0]?.id
 
   const activeSession = sessions.find((item) => item.id === activeSessionId) ?? sessions[0]!
+  const sessionTitle = (session: AssistantSession) => t('sessionLabel', {index: session.index})
 
   const handleNewSession = () => {
     const nextIndex = sessions.length + 1
@@ -120,22 +152,22 @@ export const KnowledgeAssistantPage = () => {
     >
       <Card
         size="small"
-        title="知识会话"
-        extra={<Button size="small" onClick={handleNewSession}>新建会话</Button>}
+        title={t('sessionsTitle')}
+        extra={<Button size="small" onClick={handleNewSession}>{t('newSession')}</Button>}
       >
-        <Space direction="vertical" size="middle" style={{width: '100%'}}>
+        <Space orientation="vertical" size="middle" style={{width: '100%'}}>
           <div>
-            <Typography.Text strong>目标知识库</Typography.Text>
+            <Typography.Text strong>{t('targetKb')}</Typography.Text>
             <Select
-              aria-label="选择知识库"
+              aria-label={t('selectKbAria')}
               style={{width: '100%', marginTop: 6}}
               value={effectiveKbId}
-              placeholder="选择已授权知识库"
+              placeholder={t('selectKbPlaceholder')}
               options={kbItems.map((kb) => ({value: kb.id, label: kb.name}))}
               onChange={(nextKbId) => setSelectedKbId(nextKbId)}
             />
           </div>
-          <Space direction="vertical" size={6} style={{width: '100%'}}>
+          <Space orientation="vertical" size={6} style={{width: '100%'}}>
             {sessions.map((session) => (
               <Button
                 key={session.id}
@@ -143,26 +175,26 @@ export const KnowledgeAssistantPage = () => {
                 type={session.id === activeSession.id ? 'primary' : 'default'}
                 onClick={() => setActiveSessionId(session.id)}
               >
-                {session.title}
+                {sessionTitle(session)}
               </Button>
             ))}
           </Space>
         </Space>
       </Card>
 
-      <Space direction="vertical" size="middle" style={{width: '100%', minWidth: 0}}>
+      <Space orientation="vertical" size="middle" style={{width: '100%', minWidth: 0}}>
         {!effectiveKbId ? (
-          <Empty description="暂无可用知识库，请先在知识库中获得成员授权。" />
+          <Empty description={t('emptyKb')} />
         ) : (
           <>
             {activeSession.turns.length > 0 && (
-              <Card size="small" title={`${activeSession.title} · 对话记录`}>
-                <Space direction="vertical" size="small" style={{width: '100%'}}>
+              <Card size="small" title={t('transcriptTitle', {session: sessionTitle(activeSession)})}>
+                <Space orientation="vertical" size="small" style={{width: '100%'}}>
                   {activeSession.turns.map((turn) => (
                     <Card key={turn.id} size="small" type="inner" title={turn.question}>
                       <Space wrap>
                         <Tag>{turn.answer.outcome}</Tag>
-                        <Tag>{`引用 ${turn.answer.citations.length} 条`}</Tag>
+                        <Tag>{t('citationsCount', {count: turn.answer.citations.length})}</Tag>
                       </Space>
                     </Card>
                   ))}
@@ -173,7 +205,7 @@ export const KnowledgeAssistantPage = () => {
               kbId={effectiveKbId}
               sessionKey={activeSession.id}
               submitOnEnter
-              cardTitle="授权知识问答助手"
+              cardTitle={t('panelTitle')}
               onAnswered={(command, answer) => handleAnswered(command.question, answer)}
               onForbidden={handleForbidden}
               onOpenWikiCitation={handleOpenWikiCitation}

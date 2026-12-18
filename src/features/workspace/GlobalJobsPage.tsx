@@ -5,8 +5,49 @@ import {Alert, Button, Select, Space, Tag, Typography} from 'antd'
 import {useState} from 'react'
 import {knowledgeApi} from '../../api/knowledge'
 import {workspaceApi, type GlobalJobItem} from '../../api/workspace'
+import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
+
+const GLOBAL_JOBS_FALLBACK = {
+  'zh-CN': {
+    pageTitle: '索引任务监控',
+    retryFailed: '重试失败',
+    kbPlaceholder: '所属知识库',
+    statusPlaceholder: '任务状态',
+    refreshBtn: '刷新',
+    emptyText: '暂无任务记录',
+    colJobId: '任务 ID',
+    colKbName: '所属知识库',
+    colType: '类型',
+    colStatus: '状态',
+    colStage: '阶段',
+    colAttempt: '尝试次数',
+    colErrorCode: '错误码',
+    colUpdatedAt: '更新时间',
+    colActions: '操作',
+    retryBtn: '重试',
+  },
+  'en-US': {
+    pageTitle: 'Indexing Jobs',
+    retryFailed: 'Retry failed',
+    kbPlaceholder: 'Knowledge base',
+    statusPlaceholder: 'Job status',
+    refreshBtn: 'Refresh',
+    emptyText: 'No indexing jobs',
+    colJobId: 'Job ID',
+    colKbName: 'Knowledge Base',
+    colType: 'Type',
+    colStatus: 'Status',
+    colStage: 'Stage',
+    colAttempt: 'Attempts',
+    colErrorCode: 'Error Code',
+    colUpdatedAt: 'Updated At',
+    colActions: 'Actions',
+    retryBtn: 'Retry',
+  },
+} as const
 
 export const GlobalJobsPage = () => {
+  const {t} = useYaoguangPageI18n('global_jobs', GLOBAL_JOBS_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKbId, setDraftKbId] = useState<string | undefined>()
@@ -50,12 +91,12 @@ export const GlobalJobsPage = () => {
 
   return (
     <div style={{flex: '1 1 0%', display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0}}>
-      {!embedded && <Typography.Title level={4} style={{marginTop: 0, marginBottom: 12}}>索引任务监控</Typography.Title>}
+      {!embedded && <Typography.Title level={4} style={{marginTop: 0, marginBottom: 12}}>{t('pageTitle')}</Typography.Title>}
       {retryMutation.isError && (
-        <Alert type="error" showIcon style={{marginBottom: 12}} title={retryMutation.error instanceof Error ? retryMutation.error.message : '重试失败'} />
+        <Alert type="error" showIcon style={{marginBottom: 12}} title={retryMutation.error instanceof Error ? retryMutation.error.message : t('retryFailed')} />
       )}
       <WorkspaceList
-        ariaLabel="索引任务监控"
+        ariaLabel={t('pageTitle')}
         preserveTableOnEmpty
         search={{
           onSearch: applyFilter,
@@ -66,7 +107,7 @@ export const GlobalJobsPage = () => {
               key="kb"
               allowClear
               style={{width: '100%'}}
-              placeholder="所属知识库"
+              placeholder={t('kbPlaceholder')}
               value={draftKbId}
               onChange={(v) => {
                 setDraftKbId(v)
@@ -79,7 +120,7 @@ export const GlobalJobsPage = () => {
               key="status"
               allowClear
               style={{width: '100%'}}
-              placeholder="任务状态"
+              placeholder={t('statusPlaceholder')}
               value={draftStatus}
               onChange={(v) => {
                 setDraftStatus(v)
@@ -99,7 +140,7 @@ export const GlobalJobsPage = () => {
         actions={(
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={() => void jobsQuery.refetch()}>
-              刷新
+              {t('refreshBtn')}
             </Button>
           </Space>
         )}
@@ -129,14 +170,14 @@ export const GlobalJobsPage = () => {
           <WorkspaceTable<GlobalJobItem>
             rowKey="id"
             loading={jobsQuery.isLoading}
-            locale={{emptyText: '暂无任务记录'}}
+            locale={{emptyText: t('emptyText')}}
             dataSource={[...items]}
             columns={[
-              {title: '任务 ID', dataIndex: 'id', fieldType: 'text', width: 185, mono: true},
-              {title: '所属知识库', dataIndex: 'kbName', fieldType: 'text', width: 200},
-              {title: '类型', dataIndex: 'type', fieldType: 'text', width: 160, render: (v: string) => <Tag style={{margin: 0}}>{v}</Tag>},
+              {title: t('colJobId'), dataIndex: 'id', fieldType: 'text', width: 185, mono: true},
+              {title: t('colKbName'), dataIndex: 'kbName', fieldType: 'text', width: 200},
+              {title: t('colType'), dataIndex: 'type', fieldType: 'text', width: 160, render: (v: string) => <Tag style={{margin: 0}}>{v}</Tag>},
               {
-                title: '状态',
+                title: t('colStatus'),
                 dataIndex: 'status',
                 fieldType: 'enum',
                 filterOptions: [
@@ -151,12 +192,12 @@ export const GlobalJobsPage = () => {
                   <Tag color={v === 'SUCCEEDED' ? 'green' : v === 'FAILED' ? 'red' : 'processing'} style={{margin: 0}}>{v}</Tag>
                 ),
               },
-              {title: '阶段', dataIndex: 'stage', fieldType: 'text', width: 115},
-              {title: '尝试次数', dataIndex: 'attempt', fieldType: 'number', align: 'right', width: 105, mono: true},
-              {title: '错误码', dataIndex: 'errorCode', fieldType: 'text', width: 180, mono: true},
-              {title: '更新时间', dataIndex: 'updatedAt', fieldType: 'datetime', width: 185, mono: true},
+              {title: t('colStage'), dataIndex: 'stage', fieldType: 'text', width: 115},
+              {title: t('colAttempt'), dataIndex: 'attempt', fieldType: 'number', align: 'right', width: 105, mono: true},
+              {title: t('colErrorCode'), dataIndex: 'errorCode', fieldType: 'text', width: 180, mono: true},
+              {title: t('colUpdatedAt'), dataIndex: 'updatedAt', fieldType: 'datetime', width: 185, mono: true},
               {
-                title: '操作',
+                title: t('colActions'),
                 key: 'actions',
                 isAction: true,
                 width: 90,
@@ -168,7 +209,7 @@ export const GlobalJobsPage = () => {
                     loading={retryMutation.isPending}
                     onClick={() => retryMutation.mutate(r)}
                   >
-                    重试
+                    {t('retryBtn')}
                   </Button>
                 ),
               },

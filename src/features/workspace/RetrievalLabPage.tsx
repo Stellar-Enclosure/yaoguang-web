@@ -23,8 +23,121 @@ import {
   type RetrievalResponse,
 } from '../../api/workspace'
 import {AuthAssetImage} from '../../components/AuthAssetImage'
+import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
+
+const RETRIEVAL_LAB_FALLBACK = {
+  'zh-CN': {
+    pageTitle: '混合检索与多模态测试台',
+    contextTitle: '当前租户与数据权限上下文',
+    labelTenant: '当前租户',
+    labelAccount: '账号',
+    labelSuperAdmin: '超管',
+    superAdminYes: '是 (ALL)',
+    superAdminNo: '否',
+    labelOrgDept: '组织 / 部门',
+    labelDataScope: '数据范围',
+    debugCardTitle: '跨库 Hybrid Search 与以图检索调试',
+    kbSelectPlaceholder: '选择知识库（支持本租户库 + 官方公共库联合召回）',
+    badgeOfficialPublic: '[官方公共] ',
+    badgeTenant: '[本租户] ',
+    chunksCountLabel: '{count} 块',
+    folderPlaceholder: '限定目录分组',
+    includeSubfolders: '含子目录',
+    categoryPlaceholder: '限定知识分类',
+    modeHybrid: '混合检索 (HNSW+GIN RRF)',
+    modeVector: '稠密向量 (bge-m3 HNSW)',
+    modeKeyword: '全文分词检索 (tsvector)',
+    modalityAll: '全部模态',
+    modalityTextOnly: '仅文本分块',
+    modalityImageOnly: '仅图片视觉',
+    modalityTableOnly: '仅结构化表格',
+    topKLabel: 'TopK',
+    minScoreLabel: '最低分',
+    selectedImageAlert: '已选择以图检索图片：{name}（{kb} KB）',
+    removeImageBtn: '移除图片',
+    imageSearchBtn: '以图检索',
+    queryPlaceholderWithImage: '可选：补充图片检索提示词，或直接点击执行召回...',
+    queryPlaceholderDefault: '输入检索语句（支持中文短语、代码标识符、报错码、以文搜图），或点击左侧“以图检索”上传截图',
+    runRetrieveBtn: '执行召回',
+    retrieveFailed: '召回失败',
+    hitsCardTitle: '命中结果：{count} 条',
+    modeTag: '模式 {mode}',
+    modalityTag: '模态 {modality}',
+    rerankedTag: 'Cross-Encoder 已精排',
+    authorizedDocsTag: '授权可检索文档 {count} 篇',
+    visionMsTag: '图片语义解析 {ms}ms',
+    embeddingMsTag: '向量化 {ms}ms',
+    searchMsTag: 'HNSW+GIN 检索 {ms}ms',
+    extractedQueryAlert: '以图检索提取语义：{query}',
+    emptyHits: '未命中分块（可能无匹配内容、尚未完成索引，或对应资源处于数据权限隔离状态）',
+    tagOfficialPublic: '官方公共',
+    tagTenant: '本租户',
+    modalityImage: '图片',
+    modalityTable: '表格',
+    modalityText: '文本',
+    combinedScoreTag: '综合分 {score}',
+    vectorScoreTag: '向量分 {score}',
+    ftsScoreTag: '全文分 {score}',
+    keywordMatchedTag: '词项/短语命中',
+  },
+  'en-US': {
+    pageTitle: 'Hybrid & Multimodal Retrieval Lab',
+    contextTitle: 'Current Tenant & Data Scope Context',
+    labelTenant: 'Tenant',
+    labelAccount: 'Account',
+    labelSuperAdmin: 'Super Admin',
+    superAdminYes: 'Yes (ALL)',
+    superAdminNo: 'No',
+    labelOrgDept: 'Org / Dept',
+    labelDataScope: 'Data Scope',
+    debugCardTitle: 'Cross-KB Hybrid Search & Image Retrieval Debugger',
+    kbSelectPlaceholder: 'Select knowledge bases (Tenant + Official Public KBs)',
+    badgeOfficialPublic: '[Official Public] ',
+    badgeTenant: '[Tenant] ',
+    chunksCountLabel: '{count} chunks',
+    folderPlaceholder: 'Filter by folder',
+    includeSubfolders: 'Subfolders',
+    categoryPlaceholder: 'Filter by category',
+    modeHybrid: 'Hybrid (HNSW+GIN RRF)',
+    modeVector: 'Dense Vector (bge-m3 HNSW)',
+    modeKeyword: 'Full-Text Search (tsvector)',
+    modalityAll: 'All Modalities',
+    modalityTextOnly: 'Text Chunks Only',
+    modalityImageOnly: 'Visual Images Only',
+    modalityTableOnly: 'Tables Only',
+    topKLabel: 'TopK',
+    minScoreLabel: 'Min Score',
+    selectedImageAlert: 'Selected image for retrieval: {name} ({kb} KB)',
+    removeImageBtn: 'Remove Image',
+    imageSearchBtn: 'Image Search',
+    queryPlaceholderWithImage: 'Optional: add query hint for the image, or run retrieval directly...',
+    queryPlaceholderDefault: 'Enter search query (phrases, code symbols, error codes, text-to-image), or upload a screenshot via Image Search',
+    runRetrieveBtn: 'Run Retrieval',
+    retrieveFailed: 'Retrieval failed',
+    hitsCardTitle: 'Matches: {count}',
+    modeTag: 'Mode {mode}',
+    modalityTag: 'Modality {modality}',
+    rerankedTag: 'Cross-Encoder Reranked',
+    authorizedDocsTag: '{count} authorized docs',
+    visionMsTag: 'Vision Parse {ms}ms',
+    embeddingMsTag: 'Embedding {ms}ms',
+    searchMsTag: 'HNSW+GIN Search {ms}ms',
+    extractedQueryAlert: 'Extracted image semantics: {query}',
+    emptyHits: 'No matching chunks (no matches, indexing pending, or resource isolated by ACL).',
+    tagOfficialPublic: 'Official Public',
+    tagTenant: 'Tenant',
+    modalityImage: 'Image',
+    modalityTable: 'Table',
+    modalityText: 'Text',
+    combinedScoreTag: 'Score {score}',
+    vectorScoreTag: 'Vector {score}',
+    ftsScoreTag: 'FTS {score}',
+    keywordMatchedTag: 'Keyword Matched',
+  },
+} as const
 
 export const RetrievalLabPage = () => {
+  const {t} = useYaoguangPageI18n('retrieval_lab', RETRIEVAL_LAB_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const [selectedKbIds, setSelectedKbIds] = useState<string[]>([])
   const [folderId, setFolderId] = useState<string | undefined>()
@@ -95,43 +208,45 @@ export const RetrievalLabPage = () => {
 
   return (
     <Space orientation="vertical" size="middle" style={{width: '100%'}}>
-      {!embedded && <Typography.Title level={4} style={{margin: 0}}>混合检索与多模态测试台</Typography.Title>}
+      {!embedded && <Typography.Title level={4} style={{margin: 0}}>{t('pageTitle')}</Typography.Title>}
 
       {scope && (
-        <Card size="small" title="当前租户与数据权限上下文">
+        <Card size="small" title={t('contextTitle')}>
           <Descriptions size="small" column={5}>
-            <Descriptions.Item label="当前租户">
+            <Descriptions.Item label={t('labelTenant')}>
               <Tag color={scope.isControlTenant ? 'geekblue' : 'default'}>{scope.tenantCode}</Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="账号">{`${scope.realName} (${scope.username})`}</Descriptions.Item>
-            <Descriptions.Item label="超管">{scope.superAdmin ? <Tag color="gold">是 (ALL)</Tag> : <Tag>否</Tag>}</Descriptions.Item>
-            <Descriptions.Item label="组织 / 部门">{`${scope.orgId ?? '—'} / ${scope.deptId ?? '—'}`}</Descriptions.Item>
-            <Descriptions.Item label="数据范围">
+            <Descriptions.Item label={t('labelAccount')}>{`${scope.realName} (${scope.username})`}</Descriptions.Item>
+            <Descriptions.Item label={t('labelSuperAdmin')}>
+              {scope.superAdmin ? <Tag color="gold">{t('superAdminYes')}</Tag> : <Tag>{t('superAdminNo')}</Tag>}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('labelOrgDept')}>{`${scope.orgId ?? '—'} / ${scope.deptId ?? '—'}`}</Descriptions.Item>
+            <Descriptions.Item label={t('labelDataScope')}>
               <Tag color="blue">{scope.superAdmin ? 'ALL' : (kbMenuScope?.scope ?? 'SELF')}</Tag>
             </Descriptions.Item>
           </Descriptions>
         </Card>
       )}
 
-      <Card size="small" title="跨库 Hybrid Search 与以图检索调试">
+      <Card size="small" title={t('debugCardTitle')}>
         <Space orientation="vertical" size="middle" style={{width: '100%'}}>
           <Space wrap>
             <Select
               mode="multiple"
               style={{minWidth: 300}}
-              placeholder="选择知识库（支持本租户库 + 官方公共库联合召回）"
+              placeholder={t('kbSelectPlaceholder')}
               value={effectiveKbIds}
               onChange={(vals) => { setSelectedKbIds(vals); setFolderId(undefined) }}
               options={kbItems.map((kb) => {
-                const tag = kb.kbScope === 'PLATFORM_PUBLIC' || kb.officialPublic ? '[官方公共] ' : '[本租户] '
-                return {value: kb.id, label: `${tag}${kb.name} (${kb.chunkCount} 块)`}
+                const tag = kb.kbScope === 'PLATFORM_PUBLIC' || kb.officialPublic ? t('badgeOfficialPublic') : t('badgeTenant')
+                return {value: kb.id, label: `${tag}${kb.name} (${t('chunksCountLabel', {count: kb.chunkCount})})`}
               })}
             />
             {singleKbId && (
               <Select
                 allowClear
                 style={{minWidth: 165}}
-                placeholder="限定目录分组"
+                placeholder={t('folderPlaceholder')}
                 value={folderId}
                 onChange={setFolderId}
                 options={(foldersQuery.data?.items ?? []).map((f) => ({value: f.id, label: f.name}))}
@@ -139,45 +254,45 @@ export const RetrievalLabPage = () => {
             )}
             {singleKbId && folderId && (
               <Space size={4}>
-                <Typography.Text type="secondary">含子目录</Typography.Text>
+                <Typography.Text type="secondary">{t('includeSubfolders')}</Typography.Text>
                 <Switch size="small" checked={includeSubfolders} onChange={setIncludeSubfolders} />
               </Space>
             )}
             <Select
               allowClear
               style={{minWidth: 150}}
-              placeholder="限定知识分类"
+              placeholder={t('categoryPlaceholder')}
               value={categoryId}
               onChange={setCategoryId}
               options={(categoriesQuery.data?.items ?? []).map((c) => ({value: c.id, label: c.name}))}
             />
             <Select
-              style={{width: 175}}
+              style={{width: 200}}
               value={searchMode}
               onChange={setSearchMode}
               options={[
-                {value: 'HYBRID', label: '混合检索 (HNSW+GIN RRF)'},
-                {value: 'VECTOR', label: '稠密向量 (bge-m3 HNSW)'},
-                {value: 'KEYWORD', label: '全文分词检索 (tsvector)'},
+                {value: 'HYBRID', label: t('modeHybrid')},
+                {value: 'VECTOR', label: t('modeVector')},
+                {value: 'KEYWORD', label: t('modeKeyword')},
               ]}
             />
             <Select
-              style={{width: 130}}
+              style={{width: 145}}
               value={modalityFilter}
               onChange={setModalityFilter}
               options={[
-                {value: 'ALL', label: '全部模态'},
-                {value: 'TEXT', label: '仅文本分块'},
-                {value: 'IMAGE', label: '仅图片视觉'},
-                {value: 'TABLE', label: '仅结构化表格'},
+                {value: 'ALL', label: t('modalityAll')},
+                {value: 'TEXT', label: t('modalityTextOnly')},
+                {value: 'IMAGE', label: t('modalityImageOnly')},
+                {value: 'TABLE', label: t('modalityTableOnly')},
               ]}
             />
             <Space size={4}>
-              <Typography.Text type="secondary">TopK</Typography.Text>
+              <Typography.Text type="secondary">{t('topKLabel')}</Typography.Text>
               <InputNumber min={1} max={30} value={topK} onChange={(v) => setTopK(v ?? 8)} style={{width: 68}} />
             </Space>
             <Space size={4}>
-              <Typography.Text type="secondary">最低分</Typography.Text>
+              <Typography.Text type="secondary">{t('minScoreLabel')}</Typography.Text>
               <InputNumber min={0} max={1} step={0.01} value={minScore} onChange={(v) => setMinScore(v ?? 0)} style={{width: 78}} />
             </Space>
           </Space>
@@ -198,10 +313,13 @@ export const RetrievalLabPage = () => {
             <Alert
               type="info"
               showIcon
-              title={`已选择以图检索图片：${queryImage.name}（${Math.max(1, Math.round(queryImage.size / 1024))} KB）`}
+              title={t('selectedImageAlert', {
+                name: queryImage.name,
+                kb: Math.max(1, Math.round(queryImage.size / 1024)),
+              })}
               action={(
                 <Button size="small" type="link" onClick={() => setQueryImage(null)}>
-                  移除图片
+                  {t('removeImageBtn')}
                 </Button>
               )}
             />
@@ -212,11 +330,11 @@ export const RetrievalLabPage = () => {
               icon={<PictureOutlined />}
               onClick={() => imageInputRef.current?.click()}
             >
-              以图检索
+              {t('imageSearchBtn')}
             </Button>
             <Input
               value={query}
-              placeholder={queryImage ? '可选：补充图片检索提示词，或直接点击执行召回...' : '输入检索语句（支持中文短语、代码标识符、报错码、以文搜图），或点击左侧“以图检索”上传截图'}
+              placeholder={queryImage ? t('queryPlaceholderWithImage') : t('queryPlaceholderDefault')}
               onChange={(e) => setQuery(e.target.value)}
               onPressEnter={() => canSubmit && runRetrieve.mutate()}
             />
@@ -226,30 +344,30 @@ export const RetrievalLabPage = () => {
               disabled={!canSubmit}
               onClick={() => runRetrieve.mutate()}
             >
-              执行召回
+              {t('runRetrieveBtn')}
             </Button>
           </Space.Compact>
 
           {runRetrieve.isError && (
-            <Alert type="error" showIcon title={runRetrieve.error instanceof Error ? runRetrieve.error.message : '召回失败'} />
+            <Alert type="error" showIcon title={runRetrieve.error instanceof Error ? runRetrieve.error.message : t('retrieveFailed')} />
           )}
 
           {result && (
             <Card
               size="small"
               type="inner"
-              title={`命中结果：${result.hits.length} 条`}
+              title={t('hitsCardTitle', {count: result.hits.length})}
               extra={(
                 <Space wrap>
-                  <Tag color="blue">{`模式 ${result.searchMode}`}</Tag>
+                  <Tag color="blue">{t('modeTag', {mode: result.searchMode})}</Tag>
                   {result.modalityFilter && result.modalityFilter !== 'ALL' && (
-                    <Tag color="magenta">{`模态 ${result.modalityFilter}`}</Tag>
+                    <Tag color="magenta">{t('modalityTag', {modality: result.modalityFilter})}</Tag>
                   )}
-                  {result.reranked && <Tag color="purple">Cross-Encoder 已精排</Tag>}
-                  <Tag color="green">{`授权可检索文档 ${result.authorizedDocCount} 篇`}</Tag>
-                  {result.visionMs !== undefined && <Tag color="geekblue">{`图片语义解析 ${result.visionMs}ms`}</Tag>}
-                  <Tag>{`向量化 ${result.embeddingMs}ms`}</Tag>
-                  <Tag>{`HNSW+GIN 检索 ${result.searchMs}ms`}</Tag>
+                  {result.reranked && <Tag color="purple">{t('rerankedTag')}</Tag>}
+                  <Tag color="green">{t('authorizedDocsTag', {count: result.authorizedDocCount})}</Tag>
+                  {result.visionMs !== undefined && <Tag color="geekblue">{t('visionMsTag', {ms: result.visionMs})}</Tag>}
+                  <Tag>{t('embeddingMsTag', {ms: result.embeddingMs})}</Tag>
+                  <Tag>{t('searchMsTag', {ms: result.searchMs})}</Tag>
                 </Space>
               )}
             >
@@ -258,11 +376,11 @@ export const RetrievalLabPage = () => {
                   type="success"
                   showIcon
                   style={{marginBottom: 12}}
-                  title={`以图检索提取语义：${result.extractedQuery}`}
+                  title={t('extractedQueryAlert', {query: result.extractedQuery})}
                 />
               )}
               {result.hits.length === 0 ? (
-                <Empty description="未命中分块（可能无匹配内容、尚未完成索引，或对应资源处于数据权限隔离状态）" />
+                <Empty description={t('emptyHits')} />
               ) : (
                 <List
                   dataSource={[...result.hits]}
@@ -276,26 +394,26 @@ export const RetrievalLabPage = () => {
                           <Space wrap>
                             <Tag color="geekblue">#{idx + 1}</Tag>
                             {hit.kbScope === 'PLATFORM_PUBLIC' || hit.officialPublic ? (
-                              <Tag color="geekblue">官方公共</Tag>
+                              <Tag color="geekblue">{t('tagOfficialPublic')}</Tag>
                             ) : (
-                              <Tag>本租户</Tag>
+                              <Tag>{t('tagTenant')}</Tag>
                             )}
                             <Typography.Text strong>{hit.title || hit.fileName}</Typography.Text>
                             {hit.modality && (
                               <Tag color={hit.modality === 'IMAGE' ? 'magenta' : hit.modality === 'TABLE' ? 'orange' : 'default'}>
-                                {hit.modality === 'IMAGE' ? '图片' : hit.modality === 'TABLE' ? '表格' : '文本'}
+                                {hit.modality === 'IMAGE' ? t('modalityImage') : hit.modality === 'TABLE' ? t('modalityTable') : t('modalityText')}
                               </Tag>
                             )}
                             {hit.pageNo && <Tag color="blue">{`P.${hit.pageNo}`}</Tag>}
                             {hit.headingPath && <Tag>{hit.headingPath}</Tag>}
                             <Tag>{`${hit.kbName} / ${hit.folderName}`}</Tag>
                             {hit.categoryName && <Tag color="purple">{hit.categoryName}</Tag>}
-                            <Tag color="gold">{`综合分 ${hit.score}`}</Tag>
-                            {hit.vectorScore !== null && <Tag color="cyan">{`向量分 ${hit.vectorScore}`}</Tag>}
+                            <Tag color="gold">{t('combinedScoreTag', {score: hit.score})}</Tag>
+                            {hit.vectorScore !== null && <Tag color="cyan">{t('vectorScoreTag', {score: hit.vectorScore})}</Tag>}
                             {hit.ftsScore !== null && hit.ftsScore !== undefined && (
-                              <Tag color="lime">{`全文分 ${hit.ftsScore}`}</Tag>
+                              <Tag color="lime">{t('ftsScoreTag', {score: hit.ftsScore})}</Tag>
                             )}
-                            {hit.keywordMatched && <Tag color="green">词项/短语命中</Tag>}
+                            {hit.keywordMatched && <Tag color="green">{t('keywordMatchedTag')}</Tag>}
                           </Space>
                           <Typography.Paragraph style={{whiteSpace: 'pre-wrap', marginBottom: 0}}>
                             {hit.excerpt}

@@ -8,6 +8,7 @@ import {
   type PermissionSnapshotBinding,
 } from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import { resources } from '../permissions/resources'
+import type { YaoguangLocale } from '../i18n/tianshuI18n'
 
 type ResourceEntry = (typeof resources)[number]
 
@@ -20,8 +21,10 @@ export interface YaoguangWorkbenchRouteDescriptor {
   readonly resourceKey: string
   readonly pattern: string
   readonly title: string
+  readonly titleEn: string
   readonly group: string
   readonly groupLabel: string
+  readonly groupLabelEn: string
   readonly navVisible: boolean
   readonly identityParams: readonly string[]
   readonly queryKeys: readonly string[]
@@ -51,8 +54,10 @@ const routeMeta = [
     key: 'yaoguang.page.knowledge',
     pattern: '/knowledge',
     title: '知识库工作区',
+    titleEn: 'Knowledge Bases',
     group: 'knowledge',
     groupLabel: '知识管理',
+    groupLabelEn: 'Knowledge Management',
     navVisible: true,
     identityParams: [] as readonly string[],
     queryKeys: [] as readonly string[],
@@ -62,8 +67,10 @@ const routeMeta = [
     key: 'yaoguang.page.knowledge',
     pattern: '/categories',
     title: '知识分类字典',
+    titleEn: 'Categories',
     group: 'knowledge',
     groupLabel: '知识管理',
+    groupLabelEn: 'Knowledge Management',
     navVisible: true,
     identityParams: [] as readonly string[],
     queryKeys: [] as readonly string[],
@@ -73,8 +80,10 @@ const routeMeta = [
     key: 'yaoguang.page.knowledge',
     pattern: '/wiki',
     title: 'Wiki 与知识图谱',
+    titleEn: 'Wiki & Knowledge Graph',
     group: 'knowledge',
     groupLabel: '知识管理',
+    groupLabelEn: 'Knowledge Management',
     navVisible: true,
     identityParams: [] as readonly string[],
     queryKeys: ['kbId'] as readonly string[],
@@ -84,8 +93,10 @@ const routeMeta = [
     key: 'yaoguang.page.knowledge',
     pattern: '/assistant',
     title: '知识问答助手',
+    titleEn: 'Knowledge Assistant',
     group: 'retrieval',
     groupLabel: '检索与问答',
+    groupLabelEn: 'Retrieval & Q&A',
     navVisible: true,
     identityParams: [] as readonly string[],
     queryKeys: ['kbId'] as readonly string[],
@@ -95,8 +106,10 @@ const routeMeta = [
     key: 'yaoguang.page.knowledge',
     pattern: '/retrieval',
     title: '召回与权限测试',
+    titleEn: 'Retrieval Lab',
     group: 'retrieval',
     groupLabel: '检索与问答',
+    groupLabelEn: 'Retrieval & Q&A',
     navVisible: true,
     identityParams: [] as readonly string[],
     queryKeys: ['kbId'] as readonly string[],
@@ -106,8 +119,10 @@ const routeMeta = [
     key: 'yaoguang.page.knowledge',
     pattern: '/jobs',
     title: '索引任务监控',
+    titleEn: 'Indexing Jobs',
     group: 'ops',
     groupLabel: '运行治理',
+    groupLabelEn: 'Operations',
     navVisible: true,
     identityParams: [] as readonly string[],
     queryKeys: ['kbId'] as readonly string[],
@@ -117,8 +132,10 @@ const routeMeta = [
     key: 'yaoguang.page.knowledge.kbId',
     pattern: '/knowledge/:kbId',
     title: '知识库工作区',
+    titleEn: 'Knowledge Base',
     group: 'knowledge',
     groupLabel: '知识管理',
+    groupLabelEn: 'Knowledge Management',
     navVisible: false,
     identityParams: ['kbId'] as readonly string[],
     queryKeys: ['tab'] as readonly string[],
@@ -128,8 +145,10 @@ const routeMeta = [
     key: 'yaoguang.page.knowledge.kbId.wiki.pageId',
     pattern: '/knowledge/:kbId/wiki/:pageId',
     title: 'Wiki 页面',
+    titleEn: 'Wiki Page',
     group: 'knowledge',
     groupLabel: '知识管理',
+    groupLabelEn: 'Knowledge Management',
     navVisible: false,
     identityParams: ['kbId', 'pageId'] as readonly string[],
     queryKeys: ['revision'] as readonly string[],
@@ -146,8 +165,10 @@ export const yaoguangWorkbenchRoutes: readonly YaoguangWorkbenchRouteDescriptor[
     resourceKey: meta.key,
     pattern: meta.pattern,
     title: meta.title,
+    titleEn: meta.titleEn,
     group: meta.group,
     groupLabel: meta.groupLabel,
+    groupLabelEn: meta.groupLabelEn,
     navVisible: meta.navVisible,
     identityParams: meta.identityParams,
     queryKeys: meta.queryKeys,
@@ -160,8 +181,10 @@ export const yaoguangAssistantRoute: YaoguangWorkbenchRouteDescriptor = {
   resourceKey: 'yaoguang.page.knowledge',
   pattern: '/assistant/knowledge',
   title: '知识问答助手',
+  titleEn: 'Knowledge Assistant',
   group: 'assistant',
   groupLabel: '知识问答助手',
+  groupLabelEn: 'Knowledge Assistant',
   navVisible: false,
   identityParams: [],
   queryKeys: ['kbId'],
@@ -178,18 +201,23 @@ export const canAccessYaoguangRoute = (
   return allowsSnapshotRequirement(checker.snapshot, checker.binding, route.requirement)
 }
 
-export const buildYaoguangCatalogPages = (checker: YaoguangAuthorizationSource): AppPageDescriptor[] =>
-  yaoguangWorkbenchRoutes
+export const buildYaoguangCatalogPages = (
+  checker: YaoguangAuthorizationSource,
+  locale: YaoguangLocale = 'zh-CN',
+): AppPageDescriptor[] => {
+  const isEn = locale === 'en-US'
+  return yaoguangWorkbenchRoutes
     .filter((route) => route.navVisible && canAccessYaoguangRoute(checker, route))
     .map((route) => ({
       pageId: route.id,
       pattern: route.pattern,
-      label: route.title,
+      label: isEn ? route.titleEn : route.title,
       groupKey: route.group,
-      groupLabel: route.groupLabel,
+      groupLabel: isEn ? route.groupLabelEn : route.groupLabel,
       identityParams: route.identityParams,
       queryKeys: route.queryKeys,
     }))
+}
 
 export const matchYaoguangRoute = (path: string): YaoguangRouteMatch | null => {
   const normalized = path.split('?')[0] ?? path

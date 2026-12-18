@@ -10,8 +10,8 @@ import {
   ReadOutlined,
   TagsOutlined,
 } from '@ant-design/icons'
-import {Badge, Space} from 'antd'
-import type {PropsWithChildren} from 'react'
+import {Badge, Button, Space} from 'antd'
+import {useMemo, type PropsWithChildren} from 'react'
 import {
     EnterpriseLayout,
     type EnterpriseLayoutConfig,
@@ -21,6 +21,7 @@ import {Outlet, useNavigate} from 'react-router-dom'
 import {version} from '../../package.json'
 import {useAuth} from '../auth/AuthContext'
 import {type Capability} from '../app/capabilities'
+import {useYaoguangPageI18n} from '../i18n/tianshuI18n'
 
 // 平台自己的导航树，由 capability 递归剪枝后交给 shared 左侧树。
 interface GatewayNavItem {
@@ -37,44 +38,80 @@ interface WujieRuntimeWindow extends Window {
   $wujie?: { props?: { embedded?: boolean } }
 }
 
-const navigation: readonly GatewayNavItem[] = [
-  {
-    key: 'knowledge',
-    icon: <ReadOutlined />,
-    label: '知识管理',
-    capability: 'yaoguang.menu.group1',
-    children: [
-      {key: '/knowledge', path: '/knowledge', activePathPrefixes: ['/knowledge'], icon: <BookOutlined />, label: '知识库工作区', capability: 'yaoguang.menu.knowledge'},
-      {key: '/categories', path: '/categories', activePathPrefixes: ['/categories'], icon: <TagsOutlined />, label: '知识分类字典', capability: 'yaoguang.menu.knowledge'},
-      {key: '/wiki', path: '/wiki', activePathPrefixes: ['/wiki'], icon: <ApartmentOutlined />, label: 'Wiki 与知识图谱', capability: 'yaoguang.menu.knowledge'},
-    ],
+const LAYOUT_FALLBACK = {
+  'zh-CN': {
+    platformName: 'Yaoguang Admin',
+    navGroupKnowledge: '知识管理',
+    navKnowledge: '知识库工作区',
+    navCategories: '知识分类字典',
+    navWiki: 'Wiki 与知识图谱',
+    navGroupRetrieval: '检索与问答',
+    navAssistant: '知识问答助手',
+    navRetrieval: '召回与权限测试',
+    navGroupOps: '运行治理',
+    navJobs: '索引任务监控',
+    knowledgeApi: 'Knowledge API',
+    logout: '退出摇光',
+    logoutSso: '退出统一身份',
+    switchLang: 'EN',
   },
-  {
-    key: 'retrieval',
-    icon: <MessageOutlined />,
-    label: '检索与问答',
-    capability: 'yaoguang.menu.group1',
-    children: [
-      {key: '/assistant', path: '/assistant', activePathPrefixes: ['/assistant'], icon: <MessageOutlined />, label: '知识问答助手', capability: 'yaoguang.menu.knowledge'},
-      {key: '/retrieval', path: '/retrieval', activePathPrefixes: ['/retrieval'], icon: <ExperimentOutlined />, label: '召回与权限测试', capability: 'yaoguang.menu.knowledge'},
-    ],
+  'en-US': {
+    platformName: 'Yaoguang Admin',
+    navGroupKnowledge: 'Knowledge Management',
+    navKnowledge: 'Knowledge Bases',
+    navCategories: 'Categories',
+    navWiki: 'Wiki & Knowledge Graph',
+    navGroupRetrieval: 'Retrieval & Q&A',
+    navAssistant: 'Knowledge Assistant',
+    navRetrieval: 'Retrieval Lab',
+    navGroupOps: 'Operations',
+    navJobs: 'Indexing Jobs',
+    knowledgeApi: 'Knowledge API',
+    logout: 'Sign Out of Yaoguang',
+    logoutSso: 'Sign Out of SSO',
+    switchLang: '中文',
   },
-  {
-    key: 'ops',
-    icon: <DashboardOutlined />,
-    label: '运行治理',
-    capability: 'yaoguang.menu.group1',
-    children: [
-      {key: '/jobs', path: '/jobs', activePathPrefixes: ['/jobs'], icon: <DashboardOutlined />, label: '索引任务监控', capability: 'yaoguang.menu.knowledge'},
-    ],
-  },
-]
+} as const
 
 export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChildren<{readonly workbenchEmbedded?: boolean}> = {}) => {
   const navigate = useNavigate()
   const auth = useAuth()
+  const {t, toggleLocale} = useYaoguangPageI18n('layout', LAYOUT_FALLBACK)
   const permission = usePermission(auth.authorization?.snapshot ?? null, auth.authorization?.binding ?? null)
   const content = children ?? <Outlet />
+
+  const navigation = useMemo<readonly GatewayNavItem[]>(() => [
+    {
+      key: 'knowledge',
+      icon: <ReadOutlined />,
+      label: t('navGroupKnowledge'),
+      capability: 'yaoguang.menu.group1',
+      children: [
+        {key: '/knowledge', path: '/knowledge', activePathPrefixes: ['/knowledge'], icon: <BookOutlined />, label: t('navKnowledge'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/categories', path: '/categories', activePathPrefixes: ['/categories'], icon: <TagsOutlined />, label: t('navCategories'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/wiki', path: '/wiki', activePathPrefixes: ['/wiki'], icon: <ApartmentOutlined />, label: t('navWiki'), capability: 'yaoguang.menu.knowledge'},
+      ],
+    },
+    {
+      key: 'retrieval',
+      icon: <MessageOutlined />,
+      label: t('navGroupRetrieval'),
+      capability: 'yaoguang.menu.group1',
+      children: [
+        {key: '/assistant', path: '/assistant', activePathPrefixes: ['/assistant'], icon: <MessageOutlined />, label: t('navAssistant'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/retrieval', path: '/retrieval', activePathPrefixes: ['/retrieval'], icon: <ExperimentOutlined />, label: t('navRetrieval'), capability: 'yaoguang.menu.knowledge'},
+      ],
+    },
+    {
+      key: 'ops',
+      icon: <DashboardOutlined />,
+      label: t('navGroupOps'),
+      capability: 'yaoguang.menu.group1',
+      children: [
+        {key: '/jobs', path: '/jobs', activePathPrefixes: ['/jobs'], icon: <DashboardOutlined />, label: t('navJobs'), capability: 'yaoguang.menu.knowledge'},
+      ],
+    },
+  ], [t])
 
   if (workbenchEmbedded) {
     return (
@@ -102,11 +139,14 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
     : []
 
   const config: EnterpriseLayoutConfig = {
-    platformName: 'Yaoguang Admin',
+    platformName: t('platformName'),
     navigation: items,
     actions: (
       <Space size="middle" wrap>
-        <Badge status="processing" text="Knowledge API" />
+        <Badge status="processing" text={t('knowledgeApi')} />
+        <Button size="small" type="text" onClick={toggleLocale}>
+          {t('switchLang')}
+        </Button>
       </Space>
     ),
       user: auth.authorization
@@ -115,7 +155,7 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
           menu: [
             {
               key: 'logout',
-              label: '退出摇光',
+              label: t('logout'),
               icon: <LogoutOutlined />,
               onClick: () => {
                 void auth.logout()
@@ -124,7 +164,7 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
             },
             {
               key: 'logout-sso',
-              label: '退出统一身份',
+              label: t('logoutSso'),
               onClick: () => { void auth.logout(true) },
             },
           ],

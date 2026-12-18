@@ -1,4 +1,16 @@
 import { Tag } from 'antd'
+import { useYaoguangPageI18n } from '../i18n/tianshuI18n'
+
+const STATUS_TAG_FALLBACK = {
+  'zh-CN': {
+    partialApplied: '{status}（部分生效）',
+    unsupportedStatus: '不支持的状态',
+  },
+  'en-US': {
+    partialApplied: '{status} (Partially Applied)',
+    unsupportedStatus: 'Unsupported status',
+  },
+} as const
 
 const success = new Set(['SUCCESS', 'SUCCEEDED', 'READY', 'ACTIVE', 'CONSISTENT', 'APPLIED'])
 const danger = new Set(['FAILED', 'TIMEOUT', 'UNKNOWN', 'NOT_READY', 'INCONSISTENT', 'REJECTED'])
@@ -14,6 +26,7 @@ export const StatusTag = ({
   status: string
   partialApplied?: boolean
 }) => {
+  const { t } = useYaoguangPageI18n('common', STATUS_TAG_FALLBACK)
   const normalized = status.toUpperCase()
   const color = partialApplied
     ? 'error'
@@ -26,7 +39,7 @@ export const StatusTag = ({
           : 'default'
   return (
     <Tag color={color}>
-      {partialApplied ? `${status}（部分生效）` : status || '不支持的状态'}
+      {partialApplied ? t('partialApplied', { status }) : status || t('unsupportedStatus')}
     </Tag>
   )
 }

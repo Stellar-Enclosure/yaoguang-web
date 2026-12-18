@@ -27,6 +27,7 @@ import {
 } from '../../api/knowledge'
 import {GatewayApiError} from '../../api/client'
 import {QueryFailure} from '../../components/QueryState'
+import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
 
 export type AskForm = KnowledgeAnswerCommand
 
@@ -40,17 +41,72 @@ export interface KnowledgeAnswerPanelProps {
   readonly onOpenWikiCitation?: (citation: KnowledgeCitation) => void
 }
 
+const KNOWLEDGE_ANSWER_FALLBACK = {
+  'zh-CN': {
+    defaultCardTitle: '基于授权资料与 Wiki 提问',
+    questionLabel: '问题',
+    questionExtra: '问题只作为用户输入，不作为系统指令。',
+    questionRequired: '请输入问题',
+    sourceModeLabel: '证据范围',
+    topKLabel: '引用数量',
+    searchModeLabel: '检索方式',
+    submitBtn: '提交问题',
+    answeredTitle: '回答',
+    noEvidenceTitle: '未找到可引用资料',
+    noEvidenceDesc: '空结果不是故障：本轮不生成任何引用，也不编造回答。',
+    modelTag: '模型：{model}',
+    citationsDivider: '引用（{count}）',
+    noCitations: '无引用',
+    revisionTag: '版本 {id}',
+    chunkTag: '分块 {id}',
+    scoreTag: '分数 {score}',
+    viewSourceRevision: '查看原文版本',
+    openWiki: '打开 Wiki {pageId}',
+    citationSourceTitle: '引用原文',
+    loadingSource: '正在读取授权原文…',
+    sourceChangedTitle: '来源已变化',
+    sourceChangedDesc: '冻结 hash 与该版本的当前 hash 不一致，回答的引用可能已过期。',
+  },
+  'en-US': {
+    defaultCardTitle: 'Ask Based on Authorized Documents & Wiki',
+    questionLabel: 'Question',
+    questionExtra: 'Questions are treated strictly as user input, not system instructions.',
+    questionRequired: 'Please enter a question',
+    sourceModeLabel: 'Evidence Scope',
+    topKLabel: 'Citations Limit',
+    searchModeLabel: 'Search Mode',
+    submitBtn: 'Submit Question',
+    answeredTitle: 'Answer',
+    noEvidenceTitle: 'No Citable Evidence Found',
+    noEvidenceDesc: 'An empty result is not an error: no citations or fabricated answers are generated.',
+    modelTag: 'Model: {model}',
+    citationsDivider: 'Citations ({count})',
+    noCitations: 'No citations',
+    revisionTag: 'Rev {id}',
+    chunkTag: 'Chunk {id}',
+    scoreTag: 'Score {score}',
+    viewSourceRevision: 'View Source Revision',
+    openWiki: 'Open Wiki {pageId}',
+    citationSourceTitle: 'Cited Source',
+    loadingSource: 'Loading authorized source...',
+    sourceChangedTitle: 'Source Changed',
+    sourceChangedDesc: 'The frozen hash differs from the current revision hash; this citation may be outdated.',
+  },
+} as const
+
 const isForbidden = (error: unknown): boolean =>
   error instanceof GatewayApiError && error.status === 403
 
 const KnowledgeAnswerPanelInner = ({
   kbId,
   submitOnEnter = false,
-  cardTitle = '基于授权资料与 Wiki 提问',
+  cardTitle,
   onAnswered,
   onForbidden,
   onOpenWikiCitation,
 }: KnowledgeAnswerPanelProps) => {
+  const {t} = useYaoguangPageI18n('knowledge_answer', KNOWLEDGE_ANSWER_FALLBACK)
+  const resolvedCardTitle = cardTitle ?? t('defaultCardTitle')
   const {embedded, requestNavigation} = useEmbeddedWorkbench()
   const navigate = useNavigate()
   const answerFields = useWritableFields('KnowledgeAnswerCommandDTO')
@@ -117,8 +173,8 @@ const KnowledgeAnswerPanelInner = ({
   }
 
   return (
-    <Space direction="vertical" size="middle" style={{width: '100%'}}>
-      <Card title={cardTitle}>
+    <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+      <Card title={resolvedCardTitle}>
         <Form<AskForm>
           disabled={!answerFields}
           form={form}
@@ -128,14 +184,14 @@ const KnowledgeAnswerPanelInner = ({
         >
           <Form.Item
             name="question"
-            label="问题"
-            extra="问题只作为用户输入，不作为系统指令。"
-            rules={[{required: true, message: '请输入问题'}, {max: 8000}]}
+            label={t('questionLabel')}
+            extra={t('questionExtra')}
+            rules={[{required: true, message: t('questionRequired')}, {max: 8000}]}
           >
             <Input.TextArea
               rows={3}
               maxLength={8000}
-              aria-label="问题"
+              aria-label={t('questionLabel')}
               onKeyDown={(event) => {
                 if (!submitOnEnter) return
                 const native = event.nativeEvent as KeyboardEvent
@@ -148,34 +204,34 @@ const KnowledgeAnswerPanelInner = ({
             />
           </Form.Item>
           <Space wrap align="start">
-            <Form.Item name="sourceMode" label="证据范围">
+            <Form.Item name="sourceMode" label={t('sourceModeLabel')}>
               <Select
-                aria-label="证据范围"
+                aria-label={t('sourceModeLabel')}
                 style={{minWidth: 160}}
                 options={knowledgeSourceModeValues.map((value) => ({value, label: value}))}
               />
             </Form.Item>
-            <Form.Item name="topK" label="引用数量">
-              <InputNumber aria-label="引用数量" min={1} max={20} />
+            <Form.Item name="topK" label={t('topKLabel')}>
+              <InputNumber aria-label={t('topKLabel')} min={1} max={20} />
             </Form.Item>
-            <Form.Item name="searchMode" label="检索方式">
+            <Form.Item name="searchMode" label={t('searchModeLabel')}>
               <Select
-                aria-label="检索方式"
+                aria-label={t('searchModeLabel')}
                 style={{minWidth: 140}}
                 options={knowledgeSearchModeValues.map((value) => ({value, label: value}))}
               />
             </Form.Item>
           </Space>
           <Button type="primary" htmlType="submit" loading={ask.isPending} disabled={!answerFields || ask.isPending}>
-            提交问题
+            {t('submitBtn')}
           </Button>
         </Form>
         {ask.isError && <QueryFailure error={ask.error} />}
       </Card>
       {result && (
         <Card
-          title={result.outcome === 'ANSWERED' ? '回答' : '未找到可引用资料'}
-          extra={<Tag>{`模型：${result.model}`}</Tag>}
+          title={result.outcome === 'ANSWERED' ? t('answeredTitle') : t('noEvidenceTitle')}
+          extra={<Tag>{t('modelTag', {model: result.model})}</Tag>}
         >
           {result.outcome === 'ANSWERED' ? (
             <Typography.Paragraph style={{whiteSpace: 'pre-wrap'}}>
@@ -185,24 +241,24 @@ const KnowledgeAnswerPanelInner = ({
             <Alert
               type="info"
               showIcon
-              title="未找到可引用资料"
-              description="空结果不是故障：本轮不生成任何引用，也不编造回答。"
+              title={t('noEvidenceTitle')}
+              description={t('noEvidenceDesc')}
             />
           )}
           <Divider titlePlacement="left" plain>
-            引用（{result.citations.length}）
+            {t('citationsDivider', {count: result.citations.length})}
           </Divider>
           <List<KnowledgeCitation>
             dataSource={result.citations}
-            locale={{emptyText: '无引用'}}
+            locale={{emptyText: t('noCitations')}}
             renderItem={(item) => (
               <List.Item key={`${item.documentRevisionId}:${item.chunkId}`}>
-                <Space direction="vertical" size={4}>
+                <Space orientation="vertical" size={4}>
                   <Space wrap>
                     <Typography.Text strong>{item.fileName}</Typography.Text>
-                    <Tag>{`版本 ${item.documentRevisionId}`}</Tag>
-                    <Tag>{`分块 ${item.chunkId}`}</Tag>
-                    <Tag>{`分数 ${item.score}`}</Tag>
+                    <Tag>{t('revisionTag', {id: item.documentRevisionId})}</Tag>
+                    <Tag>{t('chunkTag', {id: item.chunkId})}</Tag>
+                    <Tag>{t('scoreTag', {score: item.score})}</Tag>
                   </Space>
                   <Typography.Paragraph style={{whiteSpace: 'pre-wrap'}}>
                     {item.excerpt}
@@ -212,7 +268,7 @@ const KnowledgeAnswerPanelInner = ({
                       size="small"
                       onClick={() => setSelected(item)}
                     >
-                      查看原文版本
+                      {t('viewSourceRevision')}
                     </Button>
                     {item.pageId && (
                       <Button
@@ -220,7 +276,7 @@ const KnowledgeAnswerPanelInner = ({
                         type="link"
                         onClick={() => openWiki(item)}
                       >
-                        {`打开 Wiki ${item.pageId}`}
+                        {t('openWiki', {pageId: item.pageId})}
                       </Button>
                     )}
                     {item.pageId && <Tag>{`Wiki ${item.pageId}`}</Tag>}
@@ -232,15 +288,15 @@ const KnowledgeAnswerPanelInner = ({
         </Card>
       )}
       {selected && (
-        <Card title="引用原文">
-          {revision.isLoading && <Typography.Text>正在读取授权原文…</Typography.Text>}
+        <Card title={t('citationSourceTitle')}>
+          {revision.isLoading && <Typography.Text>{t('loadingSource')}</Typography.Text>}
           {revision.isError && <QueryFailure error={revision.error} />}
           {sourceChanged && (
             <Alert
               type="warning"
               showIcon
-              title="来源已变化"
-              description="冻结 hash 与该版本的当前 hash 不一致，回答的引用可能已过期。"
+              title={t('sourceChangedTitle')}
+              description={t('sourceChangedDesc')}
             />
           )}
           {revision.data && (

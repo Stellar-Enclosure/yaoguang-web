@@ -21,6 +21,7 @@ import {GatewayApiError} from '../../api/client'
 import {wikiApi, type WikiPageView, type WikiSource} from '../../api/wiki'
 import {useCapability} from '../../app/capabilities'
 import {LoadingBlock, QueryFailure} from '../../components/QueryState'
+import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
 import {WikiGraphPanel} from './WikiGraphPanel'
 
 const isForbidden = (error: unknown): boolean =>
@@ -36,6 +37,81 @@ interface DraftState {
   sources: WikiSource[]
 }
 
+const WIKI_PAGE_FALLBACK = {
+  'zh-CN': {
+    topicListTitle: '主题列表',
+    emptyWikiPages: '暂无 Wiki 页面',
+    reviewTag: '审核：{status}',
+    policyTag: '策略：{policy}',
+    errorTag: '失败：{code}',
+    staleBadge: '来源已变化',
+    historicalTitle: '正在查看历史版本 {revisionId}',
+    historicalDesc: '历史版本只读；恢复内容需要保存为新草稿后重新发布。',
+    readOnlyTitle: '只读模式',
+    readOnlyDesc: '当前账号在本知识库不是 EDITOR/OWNER，只能阅读；编辑、发布与下线不可用。',
+    actionFailed: '操作失败',
+    conflictDesc: '页面已被他人更新：你的草稿已保留在本地，请刷新比较后再提交。',
+    pageTitleAria: '页面标题',
+    markdownAria: 'Markdown 正文',
+    tagsAria: '标签',
+    saveDraft: '保存草稿',
+    discardChanges: '放弃修改',
+    editDraft: '编辑草稿',
+    readOnlyTooltip: '当前角色只能阅读，不能编辑内容',
+    confirmPublishTitle: '直接发布该草稿？',
+    confirmPublishDesc: 'DIRECT 策略无需人工审核，发布后立即对有权成员可见。',
+    confirmPublishOk: '确认发布',
+    noDraftTooltip: '没有待发布草稿',
+    publishDirect: '直接发布',
+    confirmUnpublishTitle: '下线当前发布版本？',
+    confirmUnpublishDesc: '下线只改变可见性，不物理删除版本与审计。',
+    confirmUnpublishOk: '确认下线',
+    unpublishBtn: '下线内容',
+    refreshCompare: '刷新比较',
+    versionFooter: '页面版本 {revision} · 发布版本 {pubVersion} · 正文版本 {contentRev}',
+    sourcesTitle: '来源',
+    emptySources: '无来源',
+    sourceDocRev: '资料版本 {id}',
+    sourceChunk: '分块 {id}',
+  },
+  'en-US': {
+    topicListTitle: 'Topics',
+    emptyWikiPages: 'No Wiki pages',
+    reviewTag: 'Review: {status}',
+    policyTag: 'Policy: {policy}',
+    errorTag: 'Error: {code}',
+    staleBadge: 'Source Changed',
+    historicalTitle: 'Viewing historical revision {revisionId}',
+    historicalDesc: 'Historical revisions are read-only. Save as a new draft and republish to restore content.',
+    readOnlyTitle: 'Read-Only Mode',
+    readOnlyDesc: 'Your role in this knowledge base is not EDITOR/OWNER. Editing, publishing, and unpublishing are disabled.',
+    actionFailed: 'Operation failed',
+    conflictDesc: 'This page was updated by someone else. Your draft is kept locally—refresh and compare before saving.',
+    pageTitleAria: 'Page Title',
+    markdownAria: 'Markdown Body',
+    tagsAria: 'Tags',
+    saveDraft: 'Save Draft',
+    discardChanges: 'Discard Changes',
+    editDraft: 'Edit Draft',
+    readOnlyTooltip: 'Current role is read-only and cannot edit content',
+    confirmPublishTitle: 'Publish this draft directly?',
+    confirmPublishDesc: 'Under DIRECT policy, no manual review is required; published content is immediately visible to authorized members.',
+    confirmPublishOk: 'Confirm Publish',
+    noDraftTooltip: 'No draft revision ready to publish',
+    publishDirect: 'Publish Directly',
+    confirmUnpublishTitle: 'Unpublish current live revision?',
+    confirmUnpublishDesc: 'Unpublishing changes visibility only; revision history and audit records are preserved.',
+    confirmUnpublishOk: 'Confirm Unpublish',
+    unpublishBtn: 'Unpublish',
+    refreshCompare: 'Refresh & Compare',
+    versionFooter: 'Page Rev {revision} · Publication {pubVersion} · Content Rev {contentRev}',
+    sourcesTitle: 'Sources',
+    emptySources: 'No sources',
+    sourceDocRev: 'Doc Rev {id}',
+    sourceChunk: 'Chunk {id}',
+  },
+} as const
+
 const fromPage = (page: WikiPageView): DraftState => ({
   title: page.title,
   markdown: page.markdown,
@@ -46,6 +122,7 @@ const fromPage = (page: WikiPageView): DraftState => ({
 
 // 阅读/编辑 Wiki：DIRECT 策略直接发布，不显示任何“审核通过/拒绝”动作（原业务Spec §12.2）。
 const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: string}) => {
+  const {t} = useYaoguangPageI18n('wiki_page', WIKI_PAGE_FALLBACK)
   const {activeTabKey} = useEmbeddedWorkbench()
   const [searchParams] = useSearchParams()
   const revisionId = searchParams.get('revision') ?? undefined
@@ -152,15 +229,15 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
 
   return (
     <Space align="start" size="middle" style={{width: '100%'}} wrap>
-      <Card title="主题列表" size="small" style={{width: 240}}>
+      <Card title={t('topicListTitle')} size="small" style={{width: 240}}>
         {pages.isError && <QueryFailure error={pages.error} />}
         <List
           size="small"
           dataSource={pages.data?.items ?? []}
-          locale={{emptyText: '暂无 Wiki 页面'}}
+          locale={{emptyText: t('emptyWikiPages')}}
           renderItem={(item) => (
             <List.Item key={item.id}>
-              <Space direction="vertical" size={0}>
+              <Space orientation="vertical" size={0}>
                 <Link to={`/knowledge/${kbId}/wiki/${item.id}`}>{item.title}</Link>
                 <Typography.Text type="secondary">{item.slug}</Typography.Text>
               </Space>
@@ -174,57 +251,56 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
         extra={(
           <Space wrap>
             <Tag>{current.publicationStatus ?? 'NO_CONTENT'}</Tag>
-            <Tag>{`审核：${current.reviewStatus ?? '—'}`}</Tag>
-            <Tag>{`策略：${current.publicationPolicySnapshot ?? '—'}`}</Tag>
-            {current.publicationErrorCode && <Tag>{`失败：${current.publicationErrorCode}`}</Tag>}
-            {current.stale && <Badge status="warning" text="来源已变化" />}
+            <Tag>{t('reviewTag', {status: current.reviewStatus ?? '—'})}</Tag>
+            <Tag>{t('policyTag', {policy: current.publicationPolicySnapshot ?? '—'})}</Tag>
+            {current.publicationErrorCode && <Tag>{t('errorTag', {code: current.publicationErrorCode})}</Tag>}
+            {current.stale && <Badge status="warning" text={t('staleBadge')} />}
           </Space>
         )}
       >
-        <Space direction="vertical" size="small" style={{width: '100%'}}>
+        <Space orientation="vertical" size="small" style={{width: '100%'}}>
           {revisionId && (
             <Alert
               type="info"
               showIcon
-              title={`正在查看历史版本 ${revisionId}`}
-              description="历史版本只读；恢复内容需要保存为新草稿后重新发布。"
+              title={t('historicalTitle', {revisionId})}
+              description={t('historicalDesc')}
             />
           )}
           {!canEdit && (
             <Alert
               type="info"
               showIcon
-              title="只读模式"
-              description="当前账号在本知识库不是 EDITOR/OWNER，只能阅读；编辑、发布与下线不可用。"
+              title={t('readOnlyTitle')}
+              description={t('readOnlyDesc')}
             />
           )}
           {mutationError && (
             <Alert
               type="error"
               showIcon
-              title={mutationError instanceof Error ? mutationError.message : '操作失败'}
-              description={isConflict(mutationError)
-                ? '页面已被他人更新：你的草稿已保留在本地，请刷新比较后再提交。'
-                : undefined}
+              title={mutationError instanceof Error ? mutationError.message : t('actionFailed')}
+              description={isConflict(mutationError) ? t('conflictDesc') : undefined}
             />
           )}
           {editing ? (
             <>
               <Input
-                aria-label="页面标题"
+                aria-label={t('pageTitleAria')}
                 value={view.title}
                 maxLength={128}
                 onChange={(event) => setDraft({...view, title: event.target.value})}
               />
               <Input.TextArea
-                aria-label="Markdown 正文" disabled={!canEdit}
+                aria-label={t('markdownAria')}
+                disabled={!canEdit}
                 rows={16}
                 value={view.markdown}
                 onChange={(event) => setDraft({...view, markdown: event.target.value})}
               />
               <Select
                 mode="tags"
-                aria-label="标签"
+                aria-label={t('tagsAria')}
                 style={{width: '100%'}}
                 value={view.tags}
                 maxTagCount={20}
@@ -238,9 +314,9 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
                   disabled={!canEdit || saveDraft.isPending || !view.markdown.trim()}
                   onClick={() => saveDraft.mutate(view)}
                 >
-                  保存草稿
+                  {t('saveDraft')}
                 </Button>
-                <Button onClick={() => setDraft(undefined)}>放弃修改</Button>
+                <Button onClick={() => setDraft(undefined)}>{t('discardChanges')}</Button>
               </Space>
             </>
           ) : (
@@ -251,15 +327,15 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
           <Space wrap>
             <Button
               disabled={!canEdit || Boolean(revisionId) || editing}
-              title={!canEdit ? '当前角色只能阅读，不能编辑内容' : undefined}
+              title={!canEdit ? t('readOnlyTooltip') : undefined}
               onClick={() => setDraft(fromPage(current))}
             >
-              编辑草稿
+              {t('editDraft')}
             </Button>
             <Popconfirm
-              title="直接发布该草稿？"
-              description="DIRECT 策略无需人工审核，发布后立即对有权成员可见。"
-              okText="确认发布"
+              title={t('confirmPublishTitle')}
+              description={t('confirmPublishDesc')}
+              okText={t('confirmPublishOk')}
               onConfirm={() => publish.mutate()}
               disabled={!canWrite || !publicationFields || !current.draftRevisionId}
             >
@@ -267,15 +343,15 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
                 type="primary"
                 loading={publish.isPending}
                 disabled={!canWrite || !publicationFields || !current.draftRevisionId || publish.isPending}
-                title={current.draftRevisionId ? undefined : '没有待发布草稿'}
+                title={current.draftRevisionId ? undefined : t('noDraftTooltip')}
               >
-                直接发布
+                {t('publishDirect')}
               </Button>
             </Popconfirm>
             <Popconfirm
-              title="下线当前发布版本？"
-              description="下线只改变可见性，不物理删除版本与审计。"
-              okText="确认下线"
+              title={t('confirmUnpublishTitle')}
+              description={t('confirmUnpublishDesc')}
+              okText={t('confirmUnpublishOk')}
               onConfirm={() => unpublish.mutate()}
               disabled={!canEdit || !current.publishedRevisionId}
             >
@@ -284,29 +360,33 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
                 loading={unpublish.isPending}
                 disabled={!canEdit || !current.publishedRevisionId || unpublish.isPending}
               >
-                下线内容
+                {t('unpublishBtn')}
               </Button>
             </Popconfirm>
             {isConflict(mutationError) && (
-              <Button onClick={() => void refreshPage()}>刷新比较</Button>
+              <Button onClick={() => void refreshPage()}>{t('refreshCompare')}</Button>
             )}
           </Space>
           <Typography.Text type="secondary">
-            {`页面版本 ${current.revision} · 发布版本 ${current.publicationVersion ?? '—'} · 正文版本 ${current.contentRevisionId ?? '—'}`}
+            {t('versionFooter', {
+              revision: current.revision,
+              pubVersion: current.publicationVersion ?? '—',
+              contentRev: current.contentRevisionId ?? '—',
+            })}
           </Typography.Text>
         </Space>
       </Card>
-      <Space direction="vertical" size="middle" style={{width: 280}}>
-        <Card title="来源" size="small">
+      <Space orientation="vertical" size="middle" style={{width: 280}}>
+        <Card title={t('sourcesTitle')} size="small">
           <List
             size="small"
             dataSource={current.sources}
-            locale={{emptyText: '无来源'}}
+            locale={{emptyText: t('emptySources')}}
             renderItem={(source) => (
               <List.Item key={`${source.documentRevisionId}:${source.chunkId}`}>
-                <Space direction="vertical" size={0}>
-                  <Typography.Text>{`资料版本 ${source.documentRevisionId}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`分块 ${source.chunkId}`}</Typography.Text>
+                <Space orientation="vertical" size={0}>
+                  <Typography.Text>{t('sourceDocRev', {id: source.documentRevisionId})}</Typography.Text>
+                  <Typography.Text type="secondary">{t('sourceChunk', {id: source.chunkId})}</Typography.Text>
                   <Typography.Text type="secondary">{`hash ${source.sourceHash.slice(0, 12)}…`}</Typography.Text>
                 </Space>
               </List.Item>

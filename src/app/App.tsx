@@ -176,8 +176,9 @@ const router = createBrowserRouter([
     element: <AdminLayout><RequireAuth><Outlet /></RequireAuth></AdminLayout>,
     errorElement: <RouteErrorResult />,
     children: [
-      {index: true, element: <Navigate replace to="/workbench" />},
-      {path: 'workbench', element: guarded('yaoguang.page.knowledge', <DashboardPage />)},
+      {index: true, element: <Navigate replace to="/dashboard" />},
+      {path: 'workbench', element: <Navigate replace to="/dashboard" />},
+      {path: 'dashboard', element: guarded('yaoguang.page.knowledge', <DashboardPage />)},
       {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},
       {path: 'knowledge/:kbId', element: guarded('yaoguang.page.knowledge.kbId', <KnowledgeBasePage />)},
       {path: 'knowledge/:kbId/wiki/:pageId', element: guarded('yaoguang.page.knowledge.kbId.wiki.pageId', <WikiPage />)},
@@ -244,25 +245,15 @@ const YaoguangWorkbenchBridge = ({workbenchHost}: {readonly workbenchHost: Workb
       return bridgeOk()
     }
     const rawPath = presentation.target.path
-    if (!rawPath || rawPath === '/' || rawPath === '/workbench') {
-      if (!auth.authorization) {
-        return bridgeFail('DENIED')
-      }
-      const {snapshot, binding} = auth.authorization
-      if (!allowsSnapshotRequirement(snapshot, binding, appConsoleRequirement)) {
-        return bridgeFail('DENIED')
-      }
-      await navigate(`/workbench${presentation.target.search ?? ''}`, {replace: true})
-      return bridgeOk()
-    }
-    const matched = matchYaoguangRoute(rawPath)
+    const targetPath = !rawPath || rawPath === '/' || rawPath === '/workbench' ? '/dashboard' : rawPath
+    const matched = matchYaoguangRoute(targetPath)
     if (!matched) {
       return bridgeFail('NOT_FOUND')
     }
     if (!auth.authorization || !canAccessYaoguangRoute(auth.authorization, matched.route)) {
       return bridgeFail('DENIED')
     }
-    await navigate(`${rawPath}${presentation.target.search ?? ''}`, {replace: true})
+    await navigate(`${targetPath}${presentation.target.search ?? ''}`, {replace: true})
     return bridgeOk()
   }, [auth.authorization, navigate])
 
@@ -292,8 +283,9 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
               path: '/',
               element: <AdminLayout workbenchEmbedded><RequireAuth><Outlet /></RequireAuth></AdminLayout>,
               children: [
-                {index: true, element: <Navigate replace to="/workbench" />},
-                {path: 'workbench', element: guarded('yaoguang.page.knowledge', <DashboardPage />)},
+                {index: true, element: <Navigate replace to="/dashboard" />},
+                {path: 'workbench', element: <Navigate replace to="/dashboard" />},
+                {path: 'dashboard', element: guarded('yaoguang.page.knowledge', <DashboardPage />)},
                 {path: '__workbench/idle', element: null},
                 {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},
                 {path: 'knowledge/:kbId', element: guarded('yaoguang.page.knowledge.kbId', <KnowledgeBasePage />)},

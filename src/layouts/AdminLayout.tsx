@@ -41,6 +41,7 @@ interface WujieRuntimeWindow extends Window {
 const LAYOUT_FALLBACK = {
   'zh-CN': {
     platformName: 'Yaoguang Admin',
+    navDashboard: '知识库总览报表',
     navGroupKnowledge: '知识管理',
     navKnowledge: '知识库工作区',
     navCategories: '知识分类字典',
@@ -57,6 +58,7 @@ const LAYOUT_FALLBACK = {
   },
   'en-US': {
     platformName: 'Yaoguang Admin',
+    navDashboard: 'Knowledge Overview',
     navGroupKnowledge: 'Knowledge Management',
     navKnowledge: 'Knowledge Bases',
     navCategories: 'Categories',
@@ -81,6 +83,14 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
   const content = children ?? <Outlet />
 
   const navigation = useMemo<readonly GatewayNavItem[]>(() => [
+    {
+      key: '/dashboard',
+      path: '/dashboard',
+      activePathPrefixes: ['/dashboard', '/workbench'],
+      icon: <DashboardOutlined />,
+      label: t('navDashboard'),
+      capability: 'yaoguang.menu.knowledge',
+    },
     {
       key: 'knowledge',
       icon: <ReadOutlined />,

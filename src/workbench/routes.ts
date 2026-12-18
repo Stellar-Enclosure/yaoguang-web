@@ -22,9 +22,9 @@ export interface YaoguangWorkbenchRouteDescriptor {
   readonly pattern: string
   readonly title: string
   readonly titleEn: string
-  readonly group: string
-  readonly groupLabel: string
-  readonly groupLabelEn: string
+  readonly group?: string
+  readonly groupLabel?: string
+  readonly groupLabelEn?: string
   readonly navVisible: boolean
   readonly identityParams: readonly string[]
   readonly queryKeys: readonly string[]
@@ -49,6 +49,19 @@ const findResource = (key: string): ResourceEntry => {
 }
 
 const routeMeta = [
+  {
+    id: 'yaoguang.page.dashboard',
+    key: 'yaoguang.page.knowledge',
+    pattern: '/dashboard',
+    title: '知识库总览报表',
+    titleEn: 'Knowledge Overview',
+    group: undefined as string | undefined,
+    groupLabel: undefined as string | undefined,
+    groupLabelEn: undefined as string | undefined,
+    navVisible: true,
+    identityParams: [] as readonly string[],
+    queryKeys: [] as readonly string[],
+  },
   {
     id: 'yaoguang.page.knowledge',
     key: 'yaoguang.page.knowledge',
@@ -212,8 +225,12 @@ export const buildYaoguangCatalogPages = (
       pageId: route.id,
       pattern: route.pattern,
       label: isEn ? route.titleEn : route.title,
-      groupKey: route.group,
-      groupLabel: isEn ? route.groupLabelEn : route.groupLabel,
+      ...(route.group
+        ? {
+            groupKey: route.group,
+            groupLabel: isEn ? route.groupLabelEn : route.groupLabel,
+          }
+        : {}),
       identityParams: route.identityParams,
       queryKeys: route.queryKeys,
     }))

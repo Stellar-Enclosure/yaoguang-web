@@ -67,6 +67,7 @@ const makeChecker = (codes: string[]) => {
 describe('yaoguangWorkbenchRoutes', () => {
   it('registers Spec §12.1 knowledge routes and excludes login/callbacks', () => {
     expect(yaoguangWorkbenchRoutes.map((route) => route.pattern)).toEqual([
+      '/dashboard',
       '/knowledge',
       '/categories',
       '/wiki',
@@ -83,8 +84,9 @@ describe('yaoguangWorkbenchRoutes', () => {
     }
 
     const descriptors = buildYaoguangCatalogPages(makeChecker(['yuheng:knowledge:read']))
-    expect(descriptors).toHaveLength(6)
+    expect(descriptors).toHaveLength(7)
     expect(descriptors.map((d) => d.pattern)).toEqual([
+      '/dashboard',
       '/knowledge',
       '/categories',
       '/wiki',

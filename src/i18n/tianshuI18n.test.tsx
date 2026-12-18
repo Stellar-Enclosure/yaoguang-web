@@ -217,6 +217,7 @@ describe('tianshuI18n runtime integration', () => {
     expect(zhPages.map((p) => p.label)).toContain('知识库工作区')
     expect(zhPages.map((p) => p.groupLabel)).toContain('知识管理')
     expect(enPages.map((p) => p.label)).toEqual([
+      'Overview & Reports',
       'Knowledge Bases',
       'Categories',
       'Wiki & Knowledge Graph',

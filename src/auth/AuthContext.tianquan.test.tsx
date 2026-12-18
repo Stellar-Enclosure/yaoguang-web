@@ -109,7 +109,7 @@ describe('Yaoguang Tianquan session bridge', () => {
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('field-catalog'))).toBe(false)
   })
 
-  it('maps /workbench presentation to /knowledge inside Portal EmbeddedWorkbench', async () => {
+  it('maps /workbench presentation to /dashboard inside Portal EmbeddedWorkbench', async () => {
     localStorage.setItem(TIANQUAN_TOKEN_KEY, 'tq_test_yaoguang_workbench')
     const fetcher = vi.fn<typeof fetch>(async (input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
@@ -127,6 +127,18 @@ describe('Yaoguang Tianquan session bridge', () => {
             subscribedApps: ['yaoguang'],
           },
         })
+      }
+      if (url.includes('/api/v1/yuheng/admin/workspace/knowledge-bases')) {
+        return Response.json({items: [], total: 0})
+      }
+      if (url.includes('/api/v1/yuheng/admin/workspace/categories')) {
+        return Response.json({items: [], total: 0})
+      }
+      if (url.includes('/api/v1/yuheng/admin/workspace/jobs')) {
+        return Response.json({items: [], page: 1, size: 100, total: 0})
+      }
+      if (url.includes('/api/v1/yuheng/admin/workspace/models')) {
+        return Response.json({items: []})
       }
       if (url.includes('/api/v1/yuheng/admin/knowledge-bases')) {
         return Response.json({items: [], total: 0})
@@ -164,6 +176,6 @@ describe('Yaoguang Tianquan session bridge', () => {
       signal: new AbortController().signal,
     })
     expect(presentResult).toEqual({ok: true})
-    expect(await screen.findByText('新建知识库')).toBeInTheDocument()
+    expect(await screen.findByTestId('yaoguang-dashboard-page')).toBeInTheDocument()
   })
 })

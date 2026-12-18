@@ -53,6 +53,9 @@ if (!configuredBase.startsWith('/') || configuredBase.startsWith('//')
 }
 const basePath = configuredBase === '/' ? '/' : configuredBase.replace(/\/?$/, '/')
 
+const DashboardPage = lazy(() =>
+  import('../features/workspace/DashboardPage').then((module) => ({default: module.DashboardPage})),
+)
 const KnowledgeBasesPage = lazy(() =>
   import('../features/knowledge/KnowledgeBasesPage').then((module) => ({default: module.KnowledgeBasesPage})),
 )
@@ -173,7 +176,8 @@ const router = createBrowserRouter([
     element: <AdminLayout><RequireAuth><Outlet /></RequireAuth></AdminLayout>,
     errorElement: <RouteErrorResult />,
     children: [
-      {index: true, element: <Navigate replace to="/knowledge" />},
+      {index: true, element: <Navigate replace to="/dashboard" />},
+      {path: 'dashboard', element: guarded('yaoguang.page.knowledge', <DashboardPage />)},
       {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},
       {path: 'knowledge/:kbId', element: guarded('yaoguang.page.knowledge.kbId', <KnowledgeBasePage />)},
       {path: 'knowledge/:kbId/wiki/:pageId', element: guarded('yaoguang.page.knowledge.kbId.wiki.pageId', <WikiPage />)},
@@ -240,7 +244,7 @@ const YaoguangWorkbenchBridge = ({workbenchHost}: {readonly workbenchHost: Workb
       return bridgeOk()
     }
     const rawPath = presentation.target.path
-    const resolvedPath = !rawPath || rawPath === '/' || rawPath === '/workbench' ? '/knowledge' : rawPath
+    const resolvedPath = !rawPath || rawPath === '/' || rawPath === '/workbench' ? '/dashboard' : rawPath
     const matched = matchYaoguangRoute(resolvedPath)
     if (!matched) {
       return bridgeFail('NOT_FOUND')
@@ -278,9 +282,10 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
               path: '/',
               element: <AdminLayout workbenchEmbedded><RequireAuth><Outlet /></RequireAuth></AdminLayout>,
               children: [
-                {index: true, element: <Navigate replace to="/knowledge" />},
-                {path: 'workbench', element: <Navigate replace to="/knowledge" />},
+                {index: true, element: <Navigate replace to="/dashboard" />},
+                {path: 'workbench', element: <Navigate replace to="/dashboard" />},
                 {path: '__workbench/idle', element: null},
+                {path: 'dashboard', element: guarded('yaoguang.page.knowledge', <DashboardPage />)},
                 {path: 'knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeBasesPage />)},
                 {path: 'knowledge/:kbId', element: guarded('yaoguang.page.knowledge.kbId', <KnowledgeBasePage />)},
                 {path: 'knowledge/:kbId/wiki/:pageId', element: guarded('yaoguang.page.knowledge.kbId.wiki.pageId', <WikiPage />)},

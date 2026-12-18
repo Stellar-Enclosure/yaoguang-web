@@ -2,6 +2,7 @@ import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/rea
 import {resources} from '../permissions/resources'
 import {
   ApartmentOutlined,
+  BarChartOutlined,
   BookOutlined,
   DashboardOutlined,
   ExperimentOutlined,
@@ -41,6 +42,7 @@ interface WujieRuntimeWindow extends Window {
 const LAYOUT_FALLBACK = {
   'zh-CN': {
     platformName: 'Yaoguang Admin',
+    navDashboard: '概览报表',
     navGroupKnowledge: '知识管理',
     navKnowledge: '知识库工作区',
     navCategories: '知识分类字典',
@@ -57,6 +59,7 @@ const LAYOUT_FALLBACK = {
   },
   'en-US': {
     platformName: 'Yaoguang Admin',
+    navDashboard: 'Overview & Reports',
     navGroupKnowledge: 'Knowledge Management',
     navKnowledge: 'Knowledge Bases',
     navCategories: 'Categories',
@@ -81,6 +84,14 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
   const content = children ?? <Outlet />
 
   const navigation = useMemo<readonly GatewayNavItem[]>(() => [
+    {
+      key: '/dashboard',
+      path: '/dashboard',
+      activePathPrefixes: ['/dashboard'],
+      icon: <BarChartOutlined />,
+      label: t('navDashboard'),
+      capability: 'yaoguang.menu.knowledge',
+    },
     {
       key: 'knowledge',
       icon: <ReadOutlined />,

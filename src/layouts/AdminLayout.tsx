@@ -84,9 +84,9 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
 
   const navigation = useMemo<readonly GatewayNavItem[]>(() => [
     {
-      key: '/dashboard',
-      path: '/dashboard',
-      activePathPrefixes: ['/dashboard', '/workbench'],
+      key: '/workbench',
+      path: '/workbench',
+      activePathPrefixes: ['/workbench', '/dashboard'],
       icon: <DashboardOutlined />,
       label: t('navDashboard'),
       capability: 'yaoguang.menu.knowledge',

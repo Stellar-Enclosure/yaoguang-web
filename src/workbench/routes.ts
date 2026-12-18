@@ -52,7 +52,7 @@ const routeMeta = [
   {
     id: 'yaoguang.page.dashboard',
     key: 'yaoguang.page.knowledge',
-    pattern: '/dashboard',
+    pattern: '/workbench',
     title: '知识库总览报表',
     titleEn: 'Knowledge Overview',
     group: undefined as string | undefined,
@@ -237,7 +237,8 @@ export const buildYaoguangCatalogPages = (
 }
 
 export const matchYaoguangRoute = (path: string): YaoguangRouteMatch | null => {
-  const normalized = path.split('?')[0] ?? path
+  const raw = path.split('?')[0] ?? path
+  const normalized = raw === '/' || raw === '/dashboard' ? '/workbench' : raw
   for (const route of [...yaoguangWorkbenchRoutes, yaoguangAssistantRoute]) {
     const routeSegments = route.pattern.split('/').filter(Boolean)
     const pathSegments = normalized.split('/').filter(Boolean)

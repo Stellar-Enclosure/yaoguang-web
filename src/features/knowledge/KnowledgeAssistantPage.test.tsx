@@ -299,6 +299,7 @@ describe('KnowledgeAssistantPage', () => {
       '/knowledge',
       '/categories',
       '/wiki',
+      '/graph',
       '/assistant',
       '/retrieval',
       '/jobs',

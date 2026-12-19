@@ -89,8 +89,8 @@ export const AuthAssetImage = ({
       height={height}
       style={{
         objectFit: 'cover',
-        borderRadius: 6,
-        border: '1px solid rgba(0, 0, 0, 0.08)',
+        borderRadius: 8,
+        background: '#FFFFFF',
       }}
     />
   )

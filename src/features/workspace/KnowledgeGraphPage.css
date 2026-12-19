@@ -1,0 +1,83 @@
+.yg-graph-page {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 12px;
+}
+
+/* 统一输入与下拉占位符对比度：#617086 在白底上对比度 5.0:1（过 4.5:1 门槛且明显弱于主墨 #18253C） */
+.yg-graph-page .ant-input::placeholder,
+.yg-graph-page input::placeholder {
+  color: #617086 !important;
+  opacity: 1 !important;
+}
+
+.yg-graph-page .ant-select-selection-placeholder {
+  color: #617086 !important;
+  opacity: 1 !important;
+}
+
+.yg-graph-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #FFFFFF;
+  border-radius: 10px;
+}
+
+.yg-graph-stats {
+  font-size: 12.5px;
+  color: #4B5B73;
+  font-variant-numeric: tabular-nums;
+  padding-right: 4px;
+}
+
+.yg-graph-legend {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  font-size: 12px;
+  color: #4B5B73;
+  box-shadow: 0 2px 8px rgba(24, 37, 60, 0.05);
+}
+
+.yg-graph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.yg-graph-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.yg-graph-dir-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #F4F7FC;
+  transition: background 0.15s ease;
+}
+
+.yg-graph-dir-row:hover,
+.yg-graph-dir-row.is-active {
+  background: #EAF0FE;
+}

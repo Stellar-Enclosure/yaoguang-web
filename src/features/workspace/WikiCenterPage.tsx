@@ -1,23 +1,23 @@
-import {PlusOutlined, ReloadOutlined} from '@ant-design/icons'
+import {DeploymentUnitOutlined, PlusOutlined, ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, Button, Card, Empty, Form, Input, Modal, Select, Space, Tabs, Tag, Typography} from 'antd'
+import {Alert, Button, Form, Input, Modal, Select, Space, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
-import {Link, useNavigate} from 'react-router-dom'
+import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import {wikiApi} from '../../api/wiki'
 import {workspaceApi} from '../../api/workspace'
 import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
-import {WikiGraphPanel} from '../wiki/WikiGraphPanel'
 
 const WIKI_CENTER_FALLBACK = {
   'zh-CN': {
-    pageTitle: 'Wiki 与知识图谱',
+    pageTitle: '企业 Wiki',
     selectKbPlaceholder: '选择知识库',
     searchPlaceholder: '标题或 slug',
     createBtn: '新建 Wiki',
     refreshBtn: '刷新',
-    tabList: 'Wiki 页面 ({count})',
-    tabGraph: '知识双链图谱',
+    openGraphBtn: '查看知识图谱',
+    badgeOfficialPublic: '[官方公共] ',
+    badgeTenant: '[本租户] ',
     emptyNoKb: '暂无可访问的知识库',
     emptyWiki: '暂无 Wiki 页面',
     colTitle: '标题',
@@ -28,6 +28,7 @@ const WIKI_CENTER_FALLBACK = {
     tagSourceValid: '来源有效',
     colActions: '操作',
     actionViewEdit: '查看/编辑',
+    actionViewOnly: '查看',
     modalCreateTitle: '新建 Wiki 页面',
     createFailed: '新建失败',
     fieldTitleLabel: 'Wiki 标题',
@@ -43,13 +44,14 @@ const WIKI_CENTER_FALLBACK = {
     fieldMarkdownPlaceholder: '# 正文标题',
   },
   'en-US': {
-    pageTitle: 'Wiki & Knowledge Graph',
+    pageTitle: 'Enterprise Wiki',
     selectKbPlaceholder: 'Select knowledge base',
     searchPlaceholder: 'Title or slug',
     createBtn: 'New Wiki',
     refreshBtn: 'Refresh',
-    tabList: 'Wiki Pages ({count})',
-    tabGraph: 'Knowledge Graph',
+    openGraphBtn: 'Knowledge Graph',
+    badgeOfficialPublic: '[Official Public] ',
+    badgeTenant: '[Tenant] ',
     emptyNoKb: 'No accessible knowledge bases',
     emptyWiki: 'No Wiki pages',
     colTitle: 'Title',
@@ -60,6 +62,7 @@ const WIKI_CENTER_FALLBACK = {
     tagSourceValid: 'Up to Date',
     colActions: 'Actions',
     actionViewEdit: 'View / Edit',
+    actionViewOnly: 'View',
     modalCreateTitle: 'New Wiki Page',
     createFailed: 'Creation failed',
     fieldTitleLabel: 'Wiki Title',
@@ -81,10 +84,10 @@ export const WikiCenterPage = () => {
   const {embedded} = useEmbeddedWorkbench()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [selectedKbId, setSelectedKbId] = useState<string>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [selectedKbId, setSelectedKbId] = useState<string | undefined>(searchParams.get('kbId') ?? undefined)
   const [draftSearch, setDraftSearch] = useState('')
   const [search, setSearch] = useState('')
-  const [activeTab, setActiveTab] = useState<'list' | 'graph'>('list')
   const [pageNo, setPageNo] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [createOpen, setCreateOpen] = useState(false)
@@ -99,12 +102,24 @@ export const WikiCenterPage = () => {
     queryFn: ({signal}) => workspaceApi.listCategories(signal),
   })
 
-  const kbItems = kbsQuery.data?.items ?? []
-  const effectiveKbId = selectedKbId && kbItems.some((k) => k.id === selectedKbId) ? selectedKbId : kbItems[0]?.id
+  const kbItems = useMemo(() => kbsQuery.data?.items ?? [], [kbsQuery.data])
+  const effectiveKb = useMemo(() => {
+    if (selectedKbId) {
+      const found = kbItems.find((k) => k.id === selectedKbId)
+      if (found) return found
+    }
+    return kbItems[0]
+  }, [kbItems, selectedKbId])
+  const effectiveKbId = effectiveKb?.id
+  const canEditKb = Boolean(
+    effectiveKb
+    && !effectiveKb.readOnly
+    && (effectiveKb.myRole === 'OWNER' || effectiveKb.myRole === 'EDITOR' || effectiveKb.effectiveRole === 'MANAGER' || effectiveKb.effectiveRole === 'EDITOR'),
+  )
 
   const pagesQuery = useQuery({
-    queryKey: ['wiki', effectiveKbId, 'pages', {includeDraft: true, search}],
-    queryFn: ({signal}) => wikiApi.pages(effectiveKbId!, {includeDraft: true, search: search || undefined}, signal),
+    queryKey: ['wiki', effectiveKbId, 'pages', {includeDraft: canEditKb, search}],
+    queryFn: ({signal}) => wikiApi.pages(effectiveKbId!, {includeDraft: canEditKb, search: search || undefined}, signal),
     enabled: Boolean(effectiveKbId),
   })
 
@@ -149,8 +164,14 @@ export const WikiCenterPage = () => {
         onChange={(v) => {
           setSelectedKbId(v)
           setPageNo(1)
+          setSearchParams({kbId: v}, {replace: true})
         }}
-        options={kbItems.map((kb) => ({value: kb.id, label: kb.name}))}
+        options={kbItems.map((kb) => {
+          const prefix = kb.kbScope === 'PLATFORM_PUBLIC' || kb.officialPublic
+            ? t('badgeOfficialPublic')
+            : t('badgeTenant')
+          return {value: kb.id, label: `${prefix}${kb.name}`}
+        })}
       />,
       <Input
         key="search"
@@ -169,122 +190,108 @@ export const WikiCenterPage = () => {
   }
 
   const actionRow = (
-    <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: 8}}>
-      <Space wrap>
-        <Button type="primary" icon={<PlusOutlined />} disabled={!effectiveKbId} onClick={() => setCreateOpen(true)}>
-          {t('createBtn')}
-        </Button>
-        <Button icon={<ReloadOutlined />} disabled={!effectiveKbId} onClick={() => void pagesQuery.refetch()}>
-          {t('refreshBtn')}
-        </Button>
-      </Space>
-      <Tabs
-        size="small"
-        activeKey={activeTab}
-        onChange={(k) => setActiveTab(k as 'list' | 'graph')}
-        style={{marginBottom: -14}}
-        items={[
-          {key: 'list', label: t('tabList', {count: allPages.length})},
-          {key: 'graph', label: t('tabGraph')},
-        ]}
-      />
-    </div>
+    <Space wrap>
+      <Button type="primary" icon={<PlusOutlined />} disabled={!effectiveKbId || !canEditKb} onClick={() => setCreateOpen(true)}>
+        {t('createBtn')}
+      </Button>
+      <Button icon={<ReloadOutlined />} disabled={!effectiveKbId} onClick={() => void pagesQuery.refetch()}>
+        {t('refreshBtn')}
+      </Button>
+      <Button
+        icon={<DeploymentUnitOutlined />}
+        disabled={!effectiveKbId}
+        onClick={() => navigate(effectiveKbId ? `/graph?kbId=${encodeURIComponent(effectiveKbId)}` : '/graph')}
+      >
+        {t('openGraphBtn')}
+      </Button>
+    </Space>
   )
 
   return (
     <div style={{flex: '1 1 0%', display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, gap: 12}}>
       {!embedded && <Typography.Title level={4} style={{marginTop: 0, marginBottom: 0}}>{t('pageTitle')}</Typography.Title>}
 
-      {activeTab === 'list' ? (
-        <WorkspaceList
-          ariaLabel={t('pageTitle')}
-          preserveTableOnEmpty
-          search={searchConfig}
-          actions={actionRow}
-          pageState={{
-            loading: kbsQuery.isLoading || (Boolean(effectiveKbId) && pagesQuery.isLoading),
-            error: pagesQuery.isError ? pagesQuery.error : null,
-            empty: false,
-            onRetry: () => void pagesQuery.refetch(),
-          }}
-          pagination={{
-            mode: 'page',
-            current: pageNo,
-            pageSize,
-            total: allPages.length,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            onChange: (p, s) => {
-              if (s !== pageSize) {
-                setPageSize(s)
-                setPageNo(1)
-              } else {
-                setPageNo(p)
-              }
-            },
-          }}
-          table={(
-            <WorkspaceTable
-              rowKey="id"
-              loading={kbsQuery.isLoading || (Boolean(effectiveKbId) && pagesQuery.isLoading)}
-              locale={{emptyText: !effectiveKbId ? t('emptyNoKb') : t('emptyWiki')}}
-              dataSource={[...pagedPages]}
-              columns={[
-                {
-                  title: t('colTitle'),
-                  dataIndex: 'title',
-                  fieldType: 'text',
-                  width: 280,
-                  render: (v: string, r) => <Link to={`/knowledge/${effectiveKbId}/wiki/${r.id}`}>{v}</Link>,
-                },
-                {title: t('colSlug'), dataIndex: 'slug', fieldType: 'text', width: 220, mono: true},
-                {
-                  title: t('colPubStatus'),
-                  dataIndex: 'publicationStatus',
-                  fieldType: 'enum',
-                  filterOptions: [
-                    {value: 'PUBLISHED', label: 'PUBLISHED'},
-                    {value: 'DRAFT', label: 'DRAFT'},
-                  ],
-                  filterValue: (r) => r.publicationStatus ?? 'DRAFT',
-                  width: 130,
-                  render: (v: string | null) => <Tag color={v === 'PUBLISHED' ? 'green' : 'default'} style={{margin: 0}}>{v ?? 'DRAFT'}</Tag>,
-                },
-                {
-                  title: t('colSourceStatus'),
-                  dataIndex: 'stale',
-                  fieldType: 'enum',
-                  filterOptions: [
-                    {value: 'true', label: t('tagSourceStale')},
-                    {value: 'false', label: t('tagSourceValid')},
-                  ],
-                  filterValue: (r) => String(Boolean(r.stale)),
-                  width: 130,
-                  render: (v: boolean) => (v ? <Tag color="orange" style={{margin: 0}}>{t('tagSourceStale')}</Tag> : <Tag color="blue" style={{margin: 0}}>{t('tagSourceValid')}</Tag>),
-                },
-                {
-                  title: t('colActions'),
-                  key: 'actions',
-                  isAction: true,
-                  width: 120,
-                  render: (_, r) => (
-                    <Button size="small" type="link" onClick={() => navigate(`/knowledge/${effectiveKbId}/wiki/${r.id}`)}>
-                      {t('actionViewEdit')}
-                    </Button>
-                  ),
-                },
-              ]}
-            />
-          )}
-        />
-      ) : (
-        <div style={{flex: '1 1 0%', display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0}}>
-          <Card size="small">{actionRow}</Card>
-          <Card size="small" style={{flex: '1 1 0%', minHeight: 0, overflow: 'auto'}}>
-            {!effectiveKbId ? <Empty description={t('emptyNoKb')} /> : <WikiGraphPanel kbId={effectiveKbId} />}
-          </Card>
-        </div>
-      )}
+      <WorkspaceList
+        ariaLabel={t('pageTitle')}
+        preserveTableOnEmpty
+        search={searchConfig}
+        actions={actionRow}
+        pageState={{
+          loading: kbsQuery.isLoading || (Boolean(effectiveKbId) && pagesQuery.isLoading),
+          error: pagesQuery.isError ? pagesQuery.error : null,
+          empty: false,
+          onRetry: () => void pagesQuery.refetch(),
+        }}
+        pagination={{
+          mode: 'page',
+          current: pageNo,
+          pageSize,
+          total: allPages.length,
+          showSizeChanger: true,
+          pageSizeOptions: [10, 20, 50],
+          onChange: (p, s) => {
+            if (s !== pageSize) {
+              setPageSize(s)
+              setPageNo(1)
+            } else {
+              setPageNo(p)
+            }
+          },
+        }}
+        table={(
+          <WorkspaceTable
+            rowKey="id"
+            loading={kbsQuery.isLoading || (Boolean(effectiveKbId) && pagesQuery.isLoading)}
+            locale={{emptyText: !effectiveKbId ? t('emptyNoKb') : t('emptyWiki')}}
+            dataSource={[...pagedPages]}
+            columns={[
+              {
+                title: t('colTitle'),
+                dataIndex: 'title',
+                fieldType: 'text',
+                width: 280,
+                render: (v: string, r) => <Link to={`/knowledge/${effectiveKbId}/wiki/${r.id}`}>{v}</Link>,
+              },
+              {title: t('colSlug'), dataIndex: 'slug', fieldType: 'text', width: 220, mono: true},
+              {
+                title: t('colPubStatus'),
+                dataIndex: 'publicationStatus',
+                fieldType: 'enum',
+                filterOptions: [
+                  {value: 'PUBLISHED', label: 'PUBLISHED'},
+                  {value: 'DRAFT', label: 'DRAFT'},
+                ],
+                filterValue: (r) => r.publicationStatus ?? 'DRAFT',
+                width: 130,
+                render: (v: string | null) => <Tag color={v === 'PUBLISHED' ? 'green' : 'default'} style={{margin: 0}}>{v ?? 'DRAFT'}</Tag>,
+              },
+              {
+                title: t('colSourceStatus'),
+                dataIndex: 'stale',
+                fieldType: 'enum',
+                filterOptions: [
+                  {value: 'true', label: t('tagSourceStale')},
+                  {value: 'false', label: t('tagSourceValid')},
+                ],
+                filterValue: (r) => String(Boolean(r.stale)),
+                width: 130,
+                render: (v: boolean) => (v ? <Tag color="orange" style={{margin: 0}}>{t('tagSourceStale')}</Tag> : <Tag color="blue" style={{margin: 0}}>{t('tagSourceValid')}</Tag>),
+              },
+              {
+                title: t('colActions'),
+                key: 'actions',
+                isAction: true,
+                width: 120,
+                render: (_, r) => (
+                  <Button size="small" type="link" onClick={() => navigate(`/knowledge/${effectiveKbId}/wiki/${r.id}`)}>
+                    {canEditKb ? t('actionViewEdit') : t('actionViewOnly')}
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        )}
+      />
 
       <Modal
         open={createOpen}

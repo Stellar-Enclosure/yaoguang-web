@@ -1,0 +1,728 @@
+.yg-assistant-shell {
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  background: #F4F7FC;
+  border-radius: 12px;
+  overflow: hidden;
+  color: #18253C;
+}
+
+/* ==================== 左侧极轻会话轨（面块分层，无外框） ==================== */
+.yg-assistant-rail {
+  flex: 0 0 248px;
+  width: 248px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #EEF2F9;
+}
+
+.yg-assistant-rail-head {
+  flex: 0 0 auto;
+  padding: 14px 12px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yg-assistant-rail-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  letter-spacing: 0.01em;
+}
+
+.yg-assistant-rail-list {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.yg-session-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 9px 14px;
+  border-radius: 9px;
+  background: transparent;
+  transition: background 0.16s ease;
+}
+
+.yg-session-item:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.yg-session-item.is-active {
+  background: #FFFFFF;
+}
+
+.yg-session-item.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #315ACB;
+}
+
+.yg-session-select-btn {
+  flex: 1 1 0%;
+  min-width: 0;
+  justify-content: flex-start !important;
+  padding: 0 !important;
+  height: auto !important;
+  text-align: left;
+}
+
+.yg-session-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: #18253C;
+}
+
+.yg-session-item.is-active .yg-session-label {
+  color: #2447B8;
+  font-weight: 600;
+}
+
+.yg-session-meta {
+  font-size: 12px;
+  color: #4B5B73;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* ==================== 右侧主对话舞台 ==================== */
+.yg-assistant-stage {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #F7F9FD;
+}
+
+/* 顶部单行极简配置条（0px 瑞士结构线） */
+.yg-assistant-topbar {
+  flex: 0 0 auto;
+  min-height: 54px;
+  padding: 8px 20px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E6ECF5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.yg-assistant-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.yg-scope-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yg-assistant-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 中央可滚阅读流 */
+.yg-assistant-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 24px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.yg-assistant-column {
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 首屏空态：光学居中、星垣星盘微光徽标、实用快捷提问 */
+.yg-assistant-empty {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 16px 6vh;
+  animation: ygFadeUp 0.22s ease-out both;
+}
+
+.yg-empty-emblem {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 30% 25%, #EAF0FE 0%, #DCE7FD 100%);
+  color: #315ACB;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.yg-empty-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: #18253C;
+  line-height: 1.38;
+}
+
+.yg-empty-scope-pill {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.yg-empty-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16A34A;
+}
+
+.yg-prompt-chips {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 680px;
+}
+
+.yg-prompt-chip {
+  height: auto !important;
+  padding: 8px 16px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: #FFFFFF !important;
+  color: #1E293B !important;
+  font-size: 13px !important;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.yg-prompt-chip:hover:not(:disabled) {
+  color: #315ACB !important;
+  background: #EAF0FE !important;
+  transform: translateY(-1px);
+}
+
+/* 对话流 */
+.yg-turn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 32px;
+}
+
+.yg-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: ygFadeUp 0.18s ease-out both;
+}
+
+/* 用户消息气泡（纯面块，无边框） */
+.yg-user-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.yg-user-bubble {
+  max-width: 76%;
+  padding: 12px 16px;
+  border-radius: 16px 16px 4px 16px;
+  background: #E4ECFE;
+  color: #18253C;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.yg-user-attachment {
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 助手回答块（纯白无框面块分层） */
+.yg-assistant-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.yg-assistant-avatar {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #315ACB 0%, #4E78E6 100%);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.yg-assistant-card {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 18px 22px;
+  border-radius: 4px 16px 16px 16px;
+  background: #FFFFFF;
+}
+
+/* 格式化回答排版 */
+.yg-answer-body {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #18253C;
+  word-break: break-word;
+}
+
+.yg-answer-body p {
+  margin: 0 0 10px;
+}
+
+.yg-answer-body p:last-child {
+  margin-bottom: 0;
+}
+
+.yg-answer-body ol,
+.yg-answer-body ul {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+
+.yg-answer-body li {
+  margin-bottom: 6px;
+}
+
+.yg-answer-body li:last-child {
+  margin-bottom: 0;
+}
+
+.yg-answer-body strong {
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.yg-answer-body code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #F1F5FA;
+  color: #2447B8;
+  font-family: "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.yg-answer-meta {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #EEF2F7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #4B5B73;
+  font-variant-numeric: tabular-nums;
+}
+
+.yg-meta-left,
+.yg-meta-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yg-outcome-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.yg-outcome-pill.is-answered {
+  background: #E6F8ED;
+  color: #156936;
+}
+
+.yg-outcome-pill.is-other {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+/* 统一克制色板标签：星垣蓝（官方公共）+ 低饱和中性冷灰（类型/页码/归属） */
+.yg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.yg-chip--brand {
+  background: #E7EEFD;
+  color: #2447B8;
+}
+
+.yg-chip--neutral {
+  background: #E9EEF6;
+  color: #334155;
+}
+
+.yg-chip--vision {
+  background: #EAEAFD;
+  color: #3730A3;
+}
+
+.yg-chip--warn {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+/* 引用证据区（面块无框，避免框套框，统一三行结构） */
+.yg-citations-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #EEF2F7;
+}
+
+.yg-citations-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.yg-citations-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.yg-citation-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #F4F7FC;
+  transition: background 0.15s ease;
+}
+
+.yg-citation-card:hover {
+  background: #EAF0FE;
+}
+
+.yg-citation-main {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.yg-citation-row-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yg-citation-title-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.yg-citation-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #DCE7FD;
+  color: #2447B8;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.yg-citation-meta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.yg-citation-excerpt {
+  font-size: 13px;
+  line-height: 1.62;
+  color: #334155;
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.yg-citation-excerpt.is-full {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+/* 思考中骨架 */
+.yg-thinking-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 4px 16px 16px 16px;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 13.5px;
+}
+
+.yg-thinking-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.yg-thinking-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #315ACB;
+  animation: ygPulseDot 1.2s ease-in-out infinite;
+}
+
+.yg-thinking-dots span:nth-child(2) { animation-delay: 0.18s; }
+.yg-thinking-dots span:nth-child(3) { animation-delay: 0.36s; }
+
+/* 底部悬浮提问输入坞（收紧高度，顶部柔和淡出缓冲避免裁切感） */
+.yg-composer-dock {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 8px 24px 14px;
+  background: #F7F9FD;
+}
+
+.yg-composer-dock::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -28px;
+  height: 28px;
+  background: linear-gradient(180deg, rgba(247, 249, 253, 0) 0%, #F7F9FD 100%);
+  pointer-events: none;
+}
+
+.yg-composer-box {
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  background: #FFFFFF;
+  border: 1px solid #D3DFEE;
+  border-radius: 14px;
+  padding: 8px 12px 8px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.yg-composer-box:focus-within {
+  border-color: #315ACB;
+  box-shadow: 0 0 0 3px rgba(49, 90, 203, 0.12);
+}
+
+/* 占位符对比度统一为 #617086（5.0:1 过 WCAG AA 且明显弱于主墨 #18253C） */
+.yg-composer-box textarea::placeholder,
+.yg-assistant-shell .ant-select-selection-placeholder {
+  color: #617086 !important;
+  opacity: 1 !important;
+}
+
+.yg-composer-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: #F0F5FF;
+}
+
+.yg-composer-preview-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.yg-composer-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.yg-composer-footer {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #EEF2F7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.yg-composer-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.yg-composer-hint {
+  font-size: 12px;
+  color: #4B5B73;
+}
+
+/* 检索高级参数气泡内容 */
+.yg-filter-popover {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.yg-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.yg-filter-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #334155;
+}
+
+@keyframes ygFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ygPulseDot {
+  0%, 80%, 100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@media (max-width: 960px) {
+  .yg-assistant-rail {
+    flex: 0 0 200px;
+    width: 200px;
+  }
+  .yg-assistant-scroll {
+    padding: 16px 14px 12px;
+  }
+  .yg-composer-dock {
+    padding: 8px 14px 14px;
+  }
+  .yg-composer-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .yg-assistant-rail {
+    display: none;
+  }
+  .yg-user-bubble {
+    max-width: 92%;
+  }
+}

@@ -74,6 +74,9 @@ const CategoriesPage = lazy(() =>
 const WikiCenterPage = lazy(() =>
   import('../features/workspace/WikiCenterPage').then((module) => ({default: module.WikiCenterPage})),
 )
+const KnowledgeGraphPage = lazy(() =>
+  import('../features/workspace/KnowledgeGraphPage').then((module) => ({default: module.KnowledgeGraphPage})),
+)
 const AssistantWorkspacePage = lazy(() =>
   import('../features/workspace/AssistantWorkspacePage').then((module) => ({default: module.AssistantWorkspacePage})),
 )
@@ -184,6 +187,7 @@ const router = createBrowserRouter([
       {path: 'knowledge/:kbId/wiki/:pageId', element: guarded('yaoguang.page.knowledge.kbId.wiki.pageId', <WikiPage />)},
       {path: 'categories', element: guarded('yaoguang.page.knowledge', <CategoriesPage />)},
       {path: 'wiki', element: guarded('yaoguang.page.knowledge', <WikiCenterPage />)},
+      {path: 'graph', element: guarded('yaoguang.page.knowledge', <KnowledgeGraphPage />)},
       {path: 'assistant', element: guarded('yaoguang.page.knowledge', <AssistantWorkspacePage />)},
       {path: 'retrieval', element: guarded('yaoguang.page.knowledge', <RetrievalLabPage />)},
       {path: 'jobs', element: guarded('yaoguang.page.knowledge', <GlobalJobsPage />)},
@@ -295,6 +299,7 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
                 {path: 'knowledge/:kbId/wiki/:pageId', element: guarded('yaoguang.page.knowledge.kbId.wiki.pageId', <WikiPage />)},
                 {path: 'categories', element: guarded('yaoguang.page.knowledge', <CategoriesPage />)},
                 {path: 'wiki', element: guarded('yaoguang.page.knowledge', <WikiCenterPage />)},
+                {path: 'graph', element: guarded('yaoguang.page.knowledge', <KnowledgeGraphPage />)},
                 {path: 'assistant', element: guarded('yaoguang.page.knowledge', <AssistantWorkspacePage />)},
                 {path: 'retrieval', element: guarded('yaoguang.page.knowledge', <RetrievalLabPage />)},
                 {path: 'jobs', element: guarded('yaoguang.page.knowledge', <GlobalJobsPage />)},

@@ -71,6 +71,7 @@ describe('yaoguangWorkbenchRoutes', () => {
       '/knowledge',
       '/categories',
       '/wiki',
+      '/graph',
       '/assistant',
       '/retrieval',
       '/jobs',
@@ -84,12 +85,13 @@ describe('yaoguangWorkbenchRoutes', () => {
     }
 
     const descriptors = buildYaoguangCatalogPages(makeChecker(['yuheng:knowledge:read']))
-    expect(descriptors).toHaveLength(7)
+    expect(descriptors).toHaveLength(8)
     expect(descriptors.map((d) => d.pattern)).toEqual([
       '/workbench',
       '/knowledge',
       '/categories',
       '/wiki',
+      '/graph',
       '/assistant',
       '/retrieval',
       '/jobs',

@@ -1,10 +1,11 @@
 import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
 import {resources} from '../permissions/resources'
 import {
-  ApartmentOutlined,
   BookOutlined,
   DashboardOutlined,
+  DeploymentUnitOutlined,
   ExperimentOutlined,
+  FileTextOutlined,
   LogoutOutlined,
   MessageOutlined,
   ReadOutlined,
@@ -45,7 +46,8 @@ const LAYOUT_FALLBACK = {
     navGroupKnowledge: '知识管理',
     navKnowledge: '知识库工作区',
     navCategories: '知识分类字典',
-    navWiki: 'Wiki 与知识图谱',
+    navWiki: '企业 Wiki',
+    navGraph: '知识图谱',
     navGroupRetrieval: '检索与问答',
     navAssistant: '知识问答助手',
     navRetrieval: '召回与权限测试',
@@ -62,7 +64,8 @@ const LAYOUT_FALLBACK = {
     navGroupKnowledge: 'Knowledge Management',
     navKnowledge: 'Knowledge Bases',
     navCategories: 'Categories',
-    navWiki: 'Wiki & Knowledge Graph',
+    navWiki: 'Enterprise Wiki',
+    navGraph: 'Knowledge Graph',
     navGroupRetrieval: 'Retrieval & Q&A',
     navAssistant: 'Knowledge Assistant',
     navRetrieval: 'Retrieval Lab',
@@ -99,7 +102,8 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
       children: [
         {key: '/knowledge', path: '/knowledge', activePathPrefixes: ['/knowledge'], icon: <BookOutlined />, label: t('navKnowledge'), capability: 'yaoguang.menu.knowledge'},
         {key: '/categories', path: '/categories', activePathPrefixes: ['/categories'], icon: <TagsOutlined />, label: t('navCategories'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/wiki', path: '/wiki', activePathPrefixes: ['/wiki'], icon: <ApartmentOutlined />, label: t('navWiki'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/wiki', path: '/wiki', activePathPrefixes: ['/wiki'], icon: <FileTextOutlined />, label: t('navWiki'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/graph', path: '/graph', activePathPrefixes: ['/graph'], icon: <DeploymentUnitOutlined />, label: t('navGraph'), capability: 'yaoguang.menu.knowledge'},
       ],
     },
     {

@@ -74,6 +74,16 @@ describe('typed API client', () => {
     },
   )
 
+  it('uses Yaoguang fallback error message when an upstream 503 omits a JSON message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', {status: 503})))
+    await expect(apiRequest('/api/test')).rejects.toMatchObject({
+      status: 503,
+      code: 'HTTP_503',
+      message: '瑶光服务请求失败（503）',
+      category: 'SERVER',
+    } satisfies Partial<GatewayApiError>)
+  })
+
   it('discards a late response to an old-epoch write without replay', async () => {
     let complete!: (value: Response) => void
     const fetcher = vi.fn<typeof fetch>(() => new Promise(resolve => {complete = resolve}))

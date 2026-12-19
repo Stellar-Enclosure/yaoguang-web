@@ -62,7 +62,7 @@ const decodeError = async (response: Response): Promise<GatewayApiError> => {
   return new GatewayApiError(
     response.status,
     body.code ?? `HTTP_${response.status}`,
-    body.message ?? `Yuheng Admin 请求失败（${response.status}）`,
+    body.message ?? `瑶光服务请求失败（${response.status}）`,
     body.traceId ?? traceIdFromTraceparent(response.headers.get('traceparent')),
     body.currentRevision,
     body.errors,

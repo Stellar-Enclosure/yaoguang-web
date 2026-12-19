@@ -1,3 +1,4 @@
+import {DashboardLoading} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {Result, Spin} from 'antd'
 import {Navigate, useLocation} from 'react-router-dom'
 import type {PropsWithChildren} from 'react'
@@ -19,11 +20,50 @@ const GUARD_FALLBACK = {
   },
 } as const
 
+const isDashboardPath = (pathname: string): boolean => {
+  const normalized = pathname.replace(/\/+$/, '') || '/'
+  return normalized === '/' || normalized === '/workbench' || normalized === '/dashboard' || normalized === '/overview'
+}
+
 export const RequireAuth = ({ children }: PropsWithChildren) => {
   const {t} = useYaoguangPageI18n('auth', GUARD_FALLBACK)
   const auth = useAuth()
   const location = useLocation()
-  if (auth.loading) return <div role="status" aria-live="polite" style={{padding: 24}}><Spin description={t('verifyingSession')} /></div>
+  if (auth.loading) {
+    const description = t('verifyingSession')
+    if (isDashboardPath(location.pathname)) {
+      return (
+        <div style={{width: '100%', height: '100%', padding: 12, boxSizing: 'border-box', overflowY: 'auto'}}>
+          <DashboardLoading
+            loading
+            description={description}
+            kpiCount={6}
+            chartColumns={[14, 10]}
+            tableColumns={[12, 12]}
+          />
+        </div>
+      )
+    }
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          flex: '1 1 0%',
+          width: '100%',
+          height: '100%',
+          minHeight: 320,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+          boxSizing: 'border-box',
+        }}
+      >
+        <Spin size="large" description={description} />
+      </div>
+    )
+  }
   if (!auth.authorization) {
     if (workspaceAuth[auth.workspace].isEmbedded()) return <LoginPage />
     return <Navigate replace to={workspaceLoginPath(auth.workspace)} state={{ from: location.pathname }} />

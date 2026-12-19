@@ -8,7 +8,7 @@ import {
   RightOutlined,
   TagsOutlined,
 } from '@ant-design/icons'
-import { useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DashboardLoading, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   Alert,
@@ -20,7 +20,6 @@ import {
   Row,
   Segmented,
   Space,
-  Spin,
   Statistic,
   Table,
   Tag,
@@ -626,11 +625,13 @@ export function DashboardPage() {
         />
       )}
 
-      {kbsQ.isLoading && !kbsQ.data ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 64 }}>
-          <Spin />
-        </div>
-      ) : (
+      <DashboardLoading
+        loading={kbsQ.isLoading && !kbsQ.data}
+        refreshing={isFetching && Boolean(kbsQ.data)}
+        kpiCount={6}
+        chartColumns={[14, 10]}
+        tableColumns={[12, 12]}
+      >
         <>
           <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
             <Col xs={12} sm={8} lg={4}>
@@ -940,7 +941,7 @@ export function DashboardPage() {
             />
           </Card>
         </>
-      )}
+      </DashboardLoading>
     </section>
   )
 }

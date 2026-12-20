@@ -65,7 +65,7 @@ const makeChecker = (codes: string[]) => {
 }
 
 describe('yaoguangWorkbenchRoutes', () => {
-  it('registers Spec §12.1 knowledge routes and excludes login/callbacks', () => {
+  it('registers Spec §12.1 knowledge and lakehouse routes and excludes login/callbacks', () => {
     expect(yaoguangWorkbenchRoutes.map((route) => route.pattern)).toEqual([
       '/workbench',
       '/knowledge',
@@ -75,6 +75,14 @@ describe('yaoguangWorkbenchRoutes', () => {
       '/assistant',
       '/retrieval',
       '/jobs',
+      '/datasources',
+      '/catalog',
+      '/datasets',
+      '/metrics',
+      '/terms',
+      '/ask',
+      '/ask-eval',
+      '/ask-audit',
       '/knowledge/:kbId',
       '/knowledge/:kbId/wiki/:pageId',
     ])
@@ -85,7 +93,7 @@ describe('yaoguangWorkbenchRoutes', () => {
     }
 
     const descriptors = buildYaoguangCatalogPages(makeChecker(['yuheng:knowledge:read']))
-    expect(descriptors).toHaveLength(8)
+    expect(descriptors).toHaveLength(16)
     expect(descriptors.map((d) => d.pattern)).toEqual([
       '/workbench',
       '/knowledge',
@@ -95,6 +103,14 @@ describe('yaoguangWorkbenchRoutes', () => {
       '/assistant',
       '/retrieval',
       '/jobs',
+      '/datasources',
+      '/catalog',
+      '/datasets',
+      '/metrics',
+      '/terms',
+      '/ask',
+      '/ask-eval',
+      '/ask-audit',
     ])
     for (const descriptor of descriptors) {
       expect(validatePageDescriptor(descriptor)).toBe(true)

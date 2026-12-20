@@ -303,6 +303,14 @@ describe('KnowledgeAssistantPage', () => {
       '/assistant',
       '/retrieval',
       '/jobs',
+      '/datasources',
+      '/catalog',
+      '/datasets',
+      '/metrics',
+      '/terms',
+      '/ask',
+      '/ask-eval',
+      '/ask-audit',
     ])
     expect(catalog.map((page) => page.pattern)).not.toContain('/assistant/knowledge')
   })

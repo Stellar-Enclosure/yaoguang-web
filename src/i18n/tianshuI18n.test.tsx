@@ -225,10 +225,21 @@ describe('tianshuI18n runtime integration', () => {
       'Knowledge Assistant',
       'Retrieval Lab',
       'Indexing Jobs',
+      'Datasources',
+      'Data Catalog',
+      'Datasets',
+      'Metric Library',
+      'Business Glossary',
+      'Ask Data',
+      'Ask Evaluation',
+      'Query Audit',
     ])
     expect(enPages.map((p) => p.groupLabel)).toContain('Knowledge Management')
     expect(enPages.map((p) => p.groupLabel)).toContain('Retrieval & Q&A')
     expect(enPages.map((p) => p.groupLabel)).toContain('Operations')
+    expect(enPages.map((p) => p.groupLabel)).toContain('Data Assets')
+    expect(enPages.map((p) => p.groupLabel)).toContain('Semantic Metrics')
+    expect(enPages.map((p) => p.groupLabel)).toContain('Intelligent Data Q&A')
   })
 
   it('renders CategoriesPage and GlobalJobsPage in English when locale is en-US', async () => {

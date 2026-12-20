@@ -86,6 +86,30 @@ const RetrievalLabPage = lazy(() =>
 const GlobalJobsPage = lazy(() =>
   import('../features/workspace/GlobalJobsPage').then((module) => ({default: module.GlobalJobsPage})),
 )
+const DatasourcesPage = lazy(() =>
+  import('../features/lakehouse/DatasourcesPage').then((module) => ({default: module.DatasourcesPage})),
+)
+const DataCatalogPage = lazy(() =>
+  import('../features/lakehouse/DataCatalogPage').then((module) => ({default: module.DataCatalogPage})),
+)
+const DatasetsPage = lazy(() =>
+  import('../features/lakehouse/DatasetsPage').then((module) => ({default: module.DatasetsPage})),
+)
+const MetricsPage = lazy(() =>
+  import('../features/lakehouse/MetricsPage').then((module) => ({default: module.MetricsPage})),
+)
+const TermsPage = lazy(() =>
+  import('../features/lakehouse/TermsPage').then((module) => ({default: module.TermsPage})),
+)
+const AskDataWorkspacePage = lazy(() =>
+  import('../features/lakehouse/AskDataWorkspacePage').then((module) => ({default: module.AskDataWorkspacePage})),
+)
+const AskEvalPage = lazy(() =>
+  import('../features/lakehouse/AskEvalPage').then((module) => ({default: module.AskEvalPage})),
+)
+const AskAuditPage = lazy(() =>
+  import('../features/lakehouse/AskAuditPage').then((module) => ({default: module.AskAuditPage})),
+)
 const guarded = (capability: Capability, node: ReactNode) => (
   <RequireCapability capability={capability}>{node}</RequireCapability>
 )
@@ -191,6 +215,14 @@ const router = createBrowserRouter([
       {path: 'assistant', element: guarded('yaoguang.page.knowledge', <AssistantWorkspacePage />)},
       {path: 'retrieval', element: guarded('yaoguang.page.knowledge', <RetrievalLabPage />)},
       {path: 'jobs', element: guarded('yaoguang.page.knowledge', <GlobalJobsPage />)},
+      {path: 'datasources', element: guarded('yaoguang.page.knowledge', <DatasourcesPage />)},
+      {path: 'catalog', element: guarded('yaoguang.page.knowledge', <DataCatalogPage />)},
+      {path: 'datasets', element: guarded('yaoguang.page.knowledge', <DatasetsPage />)},
+      {path: 'metrics', element: guarded('yaoguang.page.knowledge', <MetricsPage />)},
+      {path: 'terms', element: guarded('yaoguang.page.knowledge', <TermsPage />)},
+      {path: 'ask', element: guarded('yaoguang.page.knowledge', <AskDataWorkspacePage />)},
+      {path: 'ask-eval', element: guarded('yaoguang.page.knowledge', <AskEvalPage />)},
+      {path: 'ask-audit', element: guarded('yaoguang.page.knowledge', <AskAuditPage />)},
       {path: 'assistant/knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeAssistantPage />)},
       {path: '*', element: <NotFoundResult />},
     ],
@@ -303,6 +335,14 @@ const YaoguangWorkbenchRouter = ({workbenchHost}: {readonly workbenchHost: Workb
                 {path: 'assistant', element: guarded('yaoguang.page.knowledge', <AssistantWorkspacePage />)},
                 {path: 'retrieval', element: guarded('yaoguang.page.knowledge', <RetrievalLabPage />)},
                 {path: 'jobs', element: guarded('yaoguang.page.knowledge', <GlobalJobsPage />)},
+                {path: 'datasources', element: guarded('yaoguang.page.knowledge', <DatasourcesPage />)},
+                {path: 'catalog', element: guarded('yaoguang.page.knowledge', <DataCatalogPage />)},
+                {path: 'datasets', element: guarded('yaoguang.page.knowledge', <DatasetsPage />)},
+                {path: 'metrics', element: guarded('yaoguang.page.knowledge', <MetricsPage />)},
+                {path: 'terms', element: guarded('yaoguang.page.knowledge', <TermsPage />)},
+                {path: 'ask', element: guarded('yaoguang.page.knowledge', <AskDataWorkspacePage />)},
+                {path: 'ask-eval', element: guarded('yaoguang.page.knowledge', <AskEvalPage />)},
+                {path: 'ask-audit', element: guarded('yaoguang.page.knowledge', <AskAuditPage />)},
                 {path: 'assistant/knowledge', element: guarded('yaoguang.page.knowledge', <KnowledgeAssistantPage />)},
                 {path: '*', element: <NotFoundResult />},
               ],

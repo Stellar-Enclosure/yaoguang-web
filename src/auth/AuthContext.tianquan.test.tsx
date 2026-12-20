@@ -2,8 +2,8 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {cleanup, render, screen, waitFor} from '@testing-library/react'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {AuthProvider, useAuth} from './AuthContext'
-import {isTianquanSessionActive, setTianquanSessionActive} from './authTransport'
-import {TIANQUAN_SESSION_ISSUER, TIANQUAN_TOKEN_KEY} from './tianquanSession'
+import {createWorkspaceTransport, isTianquanSessionActive, setTianquanSessionActive} from './authTransport'
+import {TIANQUAN_SESSION_ISSUER, TIANQUAN_TOKEN_KEY, type StellarTianquanAuthBridge} from './tianquanSession'
 import {apiRequest} from '../api/client'
 import {FieldCatalogProvider} from '../permissions/FieldCatalog'
 import {App} from '../app/App'
@@ -46,6 +46,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  delete (window as Window & {__STELLAR_TIANQUAN_AUTH__?: StellarTianquanAuthBridge}).__STELLAR_TIANQUAN_AUTH__
   cleanup()
   storage.clear()
   setTianquanSessionActive(false)
@@ -55,6 +56,22 @@ afterEach(() => {
 })
 
 describe('Yaoguang Tianquan session bridge', () => {
+  it('gets the current host grant before a workspace request and never replays a denied mutation', async () => {
+    const ensureFreshAccessToken = vi.fn().mockResolvedValue('fresh-test-grant')
+    ;(window as Window & {__STELLAR_TIANQUAN_AUTH__?: StellarTianquanAuthBridge}).__STELLAR_TIANQUAN_AUTH__ = {
+      getAccessToken: () => 'expired-test-grant', ensureFreshAccessToken, getTenantCode: () => 'test1',
+    }
+    setTianquanSessionActive(true)
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', {status: 401}))
+    const controller = new AbortController()
+    await expect(createWorkspaceTransport('yaoguang', fetcher).request('/api/v1/yuheng/admin/workspace/retrieve', {
+      method: 'POST', signal: controller.signal,
+    })).rejects.toMatchObject({status: 401})
+    expect(ensureFreshAccessToken).toHaveBeenCalledWith(controller.signal)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer fresh-test-grant')
+  })
+
   it('bootstraps from stellar.tianquan.access_token, skips field-catalog, and sends Bearer token on API calls', async () => {
     localStorage.setItem(TIANQUAN_TOKEN_KEY, 'tq_test_yaoguang_token')
     vi.stubEnv('VITE_BASE_PATH', '/yaoguang/')

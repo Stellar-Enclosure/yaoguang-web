@@ -25,6 +25,7 @@ export interface MyDataScope {
   readonly canMaintainPlatformPublic?: boolean
   readonly controlTenantCode?: string
   readonly superAdmin: boolean
+  readonly tenantAdmin?: boolean
   readonly userId: number | null
   readonly username: string
   readonly realName: string
@@ -254,7 +255,9 @@ export interface WorkspaceAclSnapshot {
 
 export type RagSearchMode = 'HYBRID' | 'VECTOR' | 'KEYWORD'
 
+export type RagRerankMode = 'AUTO' | 'LOCAL' | 'CLOUD'
 export interface RagRetrievalOptions {
+  readonly rerankMode?: RagRerankMode
   readonly rerankEnabled?: boolean
   readonly queryRewriteEnabled?: boolean
   readonly minVectorScore?: number
@@ -262,6 +265,10 @@ export interface RagRetrievalOptions {
 }
 
 export interface RagRetrievalReport {
+  readonly rerankMode?: RagRerankMode
+  readonly rerankBackend?: 'LOCAL' | 'CLOUD' | 'NONE'
+  readonly rerankReason?: string | null
+  readonly rerankMs?: number
   readonly status: 'SUCCESS' | 'NO_EVIDENCE' | 'DEGRADED'
   readonly degraded: boolean
   readonly failedChannels: readonly string[]

@@ -2,7 +2,7 @@ import {ApiError, AuthRequestContext, createHttpClient, createPublicOAuthClient,
   type PublicOAuthClientOptions, type PublicOAuthRegistration, type ResourceRequestAuthority} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import type {WorkspaceResource} from './workspaceResource'
 import {runtimeOAuthConfig} from '../runtimeConfig'
-import {readTianquanAccessToken} from './tianquanSession'
+import {ensureTianquanAccessToken} from './tianquanSession'
 
 export const LOGIN_CALLBACK = '/auth/oidc/callback/:registrationId'
 export const POPUP_CALLBACK = '/auth/oidc/popup/:registrationId'
@@ -241,7 +241,8 @@ function tianquanApiBaseUrl(): string {
 export const createWorkspaceTransport = (resource: WorkspaceResource, fetcher = fetchCurrent) => ({
   async request<T>(path: string, init?: RequestInit): Promise<T> {
     if (resource === 'yaoguang' && tianquanSessionActive) {
-      const token = readTianquanAccessToken()
+      const token = await ensureTianquanAccessToken(init?.signal ?? undefined)
+      init?.signal?.throwIfAborted()
       if (!token) {
         invalidation.get(resource)?.forEach(listener => listener(401))
         throw new ApiError('请先登录星垣工作台', 401, 'AUTHENTICATION_REQUIRED', {retryable: false})

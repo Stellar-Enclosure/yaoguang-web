@@ -1,6 +1,9 @@
 import type {RetrievalHit} from '../../api/workspace'
 
 export interface RagEvaluationCase {
+  readonly caseId?: string
+  readonly reference?: string
+  readonly category?: string
   readonly question: string
   readonly expectedDocumentIds: readonly string[]
 }
@@ -15,7 +18,15 @@ export const parseEvaluationCases = (source: string): readonly RagEvaluationCase
       || !item.expectedDocumentIds.every((id: unknown) => typeof id === 'string' && id.length > 0 && id.length <= 128)) {
       throw new Error('INVALID_CASE')
     }
-    return {question: item.question.trim(), expectedDocumentIds: [...new Set(item.expectedDocumentIds as string[])]}
+    const annotations: {caseId?: string; reference?: string; category?: string} = {}
+    for (const key of ['caseId', 'reference', 'category'] as const) {
+      if (key in item) {
+        const value: unknown = (item as Record<string, unknown>)[key]
+        if (typeof value !== 'string') throw new Error('INVALID_CASE')
+        annotations[key] = value
+      }
+    }
+    return {...annotations, question: item.question.trim(), expectedDocumentIds: [...new Set(item.expectedDocumentIds as string[])]}
   })
 }
 

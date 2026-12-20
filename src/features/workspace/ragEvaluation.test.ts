@@ -18,4 +18,10 @@ describe('document retrieval evaluation', () => {
     expect(() => parseEvaluationCases('[{"question":"q","expectedDocumentIds":[9007199254740993]}]')).toThrow('INVALID_CASE')
     expect(() => parseEvaluationCases('[]')).toThrow('CASE_COUNT')
   })
+  it('preserves the existing evaluation dataset annotations', () => {
+    const row = {caseId: 'eval-01', question: 'What is RAG?', expectedDocumentIds: ['9223372036854775806'],
+      reference: 'Retrieval augmented generation', category: 'knowledge'}
+    expect(parseEvaluationCases(JSON.stringify([row]))).toEqual([row])
+    expect(() => parseEvaluationCases(JSON.stringify([{...row, caseId: 123}]))).toThrow('INVALID_CASE')
+  })
 })

@@ -4,7 +4,7 @@ import {Alert, Button, Collapse, Input, Progress, Space, Tag, Typography} from '
 import {GatewayApiError} from '../../api/client'
 import {workspaceApi, type RagSearchMode} from '../../api/workspace'
 import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
-import {evaluateDocuments, parseEvaluationCases} from './ragEvaluation'
+import {evaluateDocuments, parseEvaluationCases, type RagEvaluationCase} from './ragEvaluation'
 
 const MESSAGES = {
   'zh-CN': {
@@ -24,7 +24,7 @@ const MESSAGES = {
     annotation: 'Metrics count unique documents. Failed calls appear separately and are excluded from relevance averages.',
   },
 } as const
-type EvaluationRow = ReturnType<typeof evaluateDocuments> & {
+type EvaluationRow = ReturnType<typeof evaluateDocuments> & RagEvaluationCase & {
   readonly key: string
   readonly question: string
   readonly mode: RagSearchMode
@@ -68,13 +68,13 @@ export const RagEvaluationPanel = ({kbIds, topK, folderId, includeSubfolders, ca
         try {
           const result = await workspaceApi.retrieve({kbIds, folderId, includeSubfolders, categoryId,
             query: item.question, topK, searchMode: mode, rerankEnabled: false, queryRewriteEnabled: false}, controller.signal)
-          row = {key: `${index}-${mode}`, question: item.question, mode,
+          row = {...item, key: `${index}-${mode}`, mode,
             ...evaluateDocuments(result.hits, item.expectedDocumentIds, topK),
             durationMs: Math.round(performance.now() - started), degraded: result.retrievalReport?.degraded ?? false}
         } catch (failure) {
           if (controller.signal.aborted) return
           accessLost = failure instanceof GatewayApiError && (failure.status === 401 || failure.status === 403)
-          row = {key: `${index}-${mode}`, question: item.question, mode, ...evaluateDocuments([], item.expectedDocumentIds, topK),
+          row = {...item, key: `${index}-${mode}`, mode, ...evaluateDocuments([], item.expectedDocumentIds, topK),
             durationMs: Math.round(performance.now() - started), degraded: false,
             error: failure instanceof Error ? failure.message : t('failure')}
         }

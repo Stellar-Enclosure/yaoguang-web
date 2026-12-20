@@ -23,6 +23,9 @@ import {
   type RetrievalResponse,
 } from '../../api/workspace'
 import {RagDiagnostics, RagScoreTags} from './RagDiagnostics'
+import {RagRerankControl} from './RagRerankControl'
+import {WorkspaceRagGate} from './WorkspaceRagGate'
+import type {RagRerankMode} from '../../api/workspace'
 import {RagEvaluationPanel} from './RagEvaluationPanel'
 import {AuthAssetImage} from '../../components/AuthAssetImage'
 import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
@@ -71,11 +74,11 @@ const RETRIEVAL_LAB_FALLBACK = {
     hitsCardTitle: '命中结果：{count} 条',
     modeTag: '模式 {mode}',
     modalityTag: '模态 {modality}',
-    rerankedTag: 'Cross-Encoder 已精排',
+    rerankAppliedTag: '精排已生效',
     authorizedDocsTag: '授权可检索文档 {count} 篇',
     visionMsTag: '图片语义解析 {ms}ms',
     embeddingMsTag: '向量化 {ms}ms',
-    searchMsTag: 'HNSW+GIN 检索 {ms}ms',
+    retrievalMsTag: '检索 {ms}ms',
     extractedQueryAlert: '以图检索提取语义：{query}',
     emptyHits: '未命中分块（可能无匹配内容、尚未完成索引，或对应资源处于数据权限隔离状态）',
     tagOfficialPublic: '官方公共',
@@ -131,11 +134,11 @@ const RETRIEVAL_LAB_FALLBACK = {
     hitsCardTitle: 'Matches: {count}',
     modeTag: 'Mode {mode}',
     modalityTag: 'Modality {modality}',
-    rerankedTag: 'Cross-Encoder Reranked',
+    rerankAppliedTag: 'Reranking applied',
     authorizedDocsTag: '{count} authorized docs',
     visionMsTag: 'Vision Parse {ms}ms',
     embeddingMsTag: 'Embedding {ms}ms',
-    searchMsTag: 'HNSW+GIN Search {ms}ms',
+    retrievalMsTag: 'Retrieval {ms}ms',
     extractedQueryAlert: 'Extracted image semantics: {query}',
     emptyHits: 'No matching chunks (no matches, indexing pending, or resource isolated by ACL).',
     tagOfficialPublic: 'Official Public',
@@ -150,7 +153,9 @@ const RETRIEVAL_LAB_FALLBACK = {
   },
 } as const
 
-export const RetrievalLabPage = () => {
+export const RetrievalLabPage = () => <WorkspaceRagGate kind="retrieval"><RetrievalLabPageContent /></WorkspaceRagGate>
+
+const RetrievalLabPageContent = () => {
   const {t} = useYaoguangPageI18n('retrieval_lab', RETRIEVAL_LAB_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const [selectedKbIds, setSelectedKbIds] = useState<string[]>([])
@@ -164,6 +169,7 @@ export const RetrievalLabPage = () => {
   const [minVectorScore, setMinVectorScore] = useState<number | null>(null)
   const [minRerankScore, setMinRerankScore] = useState<number | null>(null)
   const [rerankEnabled, setRerankEnabled] = useState(false)
+  const [rerankMode, setRerankMode] = useState<RagRerankMode>('AUTO')
   const [queryRewriteEnabled, setQueryRewriteEnabled] = useState(false)
   const [query, setQuery] = useState('')
   const [queryContext, setQueryContext] = useState('')
@@ -220,14 +226,16 @@ export const RetrievalLabPage = () => {
         minVectorScore: searchMode === 'KEYWORD' ? undefined : minVectorScore ?? undefined,
         minRerankScore: rerankEnabled ? minRerankScore ?? undefined : undefined,
         rerankEnabled,
+        rerankMode: rerankEnabled ? rerankMode : undefined,
         queryRewriteEnabled,
       })
     },
     onSuccess: (data) => setResult(data),
+    onError: () => setResult(null),
   })
 
   const scope = scopeQuery.data
-  const kbMenuScope = scope?.menuScopes['yaoguang.page.knowledge']
+  const kbMenuScope = scope?.menuScopes['yaoguang.page.retrieval'] ?? scope?.menuScopes['yaoguang.page.knowledge']
   const canSubmit = effectiveKbIds.length > 0 && (Boolean(query.trim()) || Boolean(queryImage))
 
   return (
@@ -329,10 +337,8 @@ export const RetrievalLabPage = () => {
               <InputNumber aria-label={t('minRerankLabel')} disabled={Boolean(queryImage) || !rerankEnabled} min={0} max={1} step={0.05}
                 value={minRerankScore} onChange={setMinRerankScore} style={{width: 78}} />
             </Space>
-            <Space size={4}>
-              <Switch aria-label={t('rerankLabel')} disabled={Boolean(queryImage)} checked={rerankEnabled} onChange={setRerankEnabled} />
-              <Typography.Text>{t('rerankLabel')}</Typography.Text>
-            </Space>
+            <RagRerankControl enabled={rerankEnabled} mode={rerankMode} disabled={Boolean(queryImage)}
+              onEnabledChange={setRerankEnabled} onModeChange={setRerankMode} />
             <Space size={4}>
               <Switch aria-label={t('rewriteLabel')} disabled={Boolean(queryImage)} checked={queryRewriteEnabled} onChange={setQueryRewriteEnabled} />
               <Typography.Text>{t('rewriteLabel')}</Typography.Text>
@@ -408,11 +414,11 @@ export const RetrievalLabPage = () => {
                   {result.modalityFilter && result.modalityFilter !== 'ALL' && (
                     <Tag color="magenta">{t('modalityTag', {modality: result.modalityFilter})}</Tag>
                   )}
-                  {result.reranked && <Tag color="purple">{t('rerankedTag')}</Tag>}
+                  {result.reranked && <Tag color="purple">{t('rerankAppliedTag')}</Tag>}
                   <Tag color="green">{t('authorizedDocsTag', {count: result.authorizedDocCount})}</Tag>
                   {result.visionMs !== undefined && <Tag color="geekblue">{t('visionMsTag', {ms: result.visionMs})}</Tag>}
                   <Tag>{t('embeddingMsTag', {ms: result.embeddingMs})}</Tag>
-                  <Tag>{t('searchMsTag', {ms: result.searchMs})}</Tag>
+                  <Tag>{t('retrievalMsTag', {ms: result.searchMs})}</Tag>
                 </Space>
               )}
             >
@@ -470,8 +476,8 @@ export const RetrievalLabPage = () => {
           )}
         </Space>
       </Card>
-      <RagEvaluationPanel key={JSON.stringify([effectiveKbIds, topK, folderId, includeSubfolders, categoryId])} kbIds={effectiveKbIds} topK={topK} folderId={singleKbId ? folderId : undefined}
-        includeSubfolders={includeSubfolders} categoryId={categoryId} />
+      {kbsQuery.isSuccess && <RagEvaluationPanel key={JSON.stringify([effectiveKbIds, topK, folderId, includeSubfolders, categoryId])} kbIds={effectiveKbIds} topK={topK} folderId={singleKbId ? folderId : undefined}
+        includeSubfolders={includeSubfolders} categoryId={categoryId} />}
     </Space>
   )
 }

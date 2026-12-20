@@ -13,6 +13,7 @@ import {authorizationFixture} from '../../test/permissionFixtures'
 import {KnowledgeBasesPage} from '../knowledge/KnowledgeBasesPage'
 import {AssistantWorkspacePage} from './AssistantWorkspacePage'
 import {RetrievalLabPage} from './RetrievalLabPage'
+import {RagDiagnostics} from './RagDiagnostics'
 
 const mockState = vi.hoisted(() => ({
   authorization: null as unknown,
@@ -194,6 +195,42 @@ afterEach(() => {
 })
 
 describe('Multi-tenant & Multimodal Workspace Pages', () => {
+  it('does not mark intentionally disabled reranking as a provider failure', () => {
+    wrap(<RagDiagnostics report={{status: 'SUCCESS', degraded: false, failedChannels: [],
+      executedChannels: ['VECTOR'], stopReason: null, rerankBackend: 'NONE', rerankReason: 'DISABLED'}} />)
+    expect(screen.getByText('本次请求未启用精排').closest('[role="alert"]')).toHaveClass('ant-alert-info')
+    expect(screen.queryByText('检索已降级')).not.toBeInTheDocument()
+  })
+  it('requires retrieval page and action permissions before mounting the lab', async () => {
+    workspace.myDataScope.mockResolvedValue({superAdmin: false, tenantAdmin: false,
+      pageCodes: ['yaoguang.page.knowledge'], actionCodes: ['yaoguang:rag:retrieve'], menuScopes: {}})
+    const view = wrap(<RetrievalLabPage />)
+    expect(await screen.findByText('缺少页面权限：yaoguang.page.retrieval')).toBeInTheDocument()
+    expect(workspace.listKnowledgeBases).not.toHaveBeenCalled()
+    expect(workspace.retrieve).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('requires the ask action and does not derive it from knowledge read access', async () => {
+    workspace.myDataScope.mockResolvedValue({superAdmin: false, tenantAdmin: false,
+      pageCodes: ['yaoguang.page.assistant'], actionCodes: [], menuScopes: {}})
+    wrap(<AssistantWorkspacePage />)
+    expect(await screen.findByText('缺少操作权限：yaoguang:rag:ask')).toBeInTheDocument()
+    expect(workspace.answer).not.toHaveBeenCalled()
+    expect(workspace.listKnowledgeBases).not.toHaveBeenCalled()
+  })
+
+  it('permits tenant administrators and shows authorization query failures with retry', async () => {
+    workspace.myDataScope.mockRejectedValueOnce(new GatewayApiError(403, 'DATA_SCOPE_FORBIDDEN', '无权读取当前权限'))
+      .mockResolvedValue({tenantCode: 'test1', username: 'admin', realName: 'Admin', tenantAdmin: true,
+        superAdmin: false, pageCodes: [], actionCodes: [], menuScopes: {}})
+    wrap(<RetrievalLabPage />)
+    expect(await screen.findByText('无权读取当前权限')).toBeInTheDocument()
+    expect(workspace.listKnowledgeBases).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', {name: '重 试'}))
+    expect(await screen.findByText('执行召回')).toBeInTheDocument()
+  })
+
   it('hides official public KB creation switch for non-control tenants and exposes it for control tenant', async () => {
     const first = wrap(<KnowledgeBasesPage />)
 
@@ -292,7 +329,7 @@ describe('Multi-tenant & Multimodal Workspace Pages', () => {
       }))
     })
     expect(await screen.findByText(/以图检索提取语义：瑶光网关到 CNPG pgvector 混合检索拓扑图/)).toBeInTheDocument()
-    expect(screen.getByText('Cross-Encoder 已精排')).toBeInTheDocument()
+    expect(screen.getByText('精排已生效')).toBeInTheDocument()
     expect(screen.getByText('星垣平台多模态检索规范')).toBeInTheDocument()
     expect(screen.getByText('P.5')).toBeInTheDocument()
     expect(workspace.fetchAssetBlob).toHaveBeenCalledWith('kb-public-1', 'asset-501', expect.anything())
@@ -324,7 +361,7 @@ describe('Multi-tenant & Multimodal Workspace Pages', () => {
     })
     wrap(<RetrievalLabPage />)
     await screen.findByText('test1')
-    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.click(await screen.findByText('检索模式评测'))
     fireEvent.change(await screen.findByRole('textbox', {name: '评测题集 JSON'}), {
       target: {value: '[{"question":"测试检索","expectedDocumentIds":["doc-a"]}]'},
     })
@@ -355,6 +392,33 @@ describe('Multi-tenant & Multimodal Workspace Pages', () => {
     })))
   })
 
+  it('requests cloud rerank without inventing an effective provider and shows the server fallback reason', async () => {
+    workspace.retrieve.mockResolvedValue({searchMode: 'HYBRID', hits: [], authorizedDocCount: 1, embeddingMs: 1, searchMs: 1,
+      retrievalReport: {status: 'DEGRADED', degraded: true, executedChannels: ['VECTOR'], failedChannels: ['RERANK'],
+        stopReason: null, rerankMode: 'CLOUD', rerankBackend: 'NONE', rerankReason: 'CLOUD_BLOCKED'}})
+    wrap(<RetrievalLabPage />)
+    await screen.findByText('test1')
+    fireEvent.click(screen.getByRole('switch', {name: '启用精排'}))
+    fireEvent.mouseDown(screen.getByRole('combobox', {name: '精排策略'}))
+    fireEvent.click(await screen.findByText('CLOUD（云端结构化精排）'))
+    fireEvent.change(screen.getByPlaceholderText(/输入检索语句/), {target: {value: '本地文档'}})
+    fireEvent.click(screen.getByRole('button', {name: '执行召回'}))
+    expect(await screen.findByText('知识库策略禁止云端精排')).toBeInTheDocument()
+    expect(screen.getByText('生效精排 · NONE')).toBeInTheDocument()
+    expect(screen.queryByText('精排已生效')).not.toBeInTheDocument()
+    expect(workspace.retrieve).toHaveBeenCalledWith(expect.objectContaining({rerankEnabled: true, rerankMode: 'CLOUD'}))
+  })
+
+  it('keeps 64-bit knowledge identifiers intact in retrieval requests', async () => {
+    workspace.listKnowledgeBases.mockResolvedValue({items: [privateKbFixture({id: '9223372036854775806'})], total: 1})
+    workspace.retrieve.mockResolvedValue({searchMode: 'HYBRID', hits: [], authorizedDocCount: 1, embeddingMs: 1, searchMs: 1})
+    wrap(<RetrievalLabPage />)
+    await screen.findByText(/\[本租户\] 租户专属产品知识库/)
+    fireEvent.change(screen.getByPlaceholderText(/输入检索语句/), {target: {value: '知识查询'}})
+    fireEvent.click(screen.getByRole('button', {name: '执行召回'}))
+    await waitFor(() => expect(workspace.retrieve).toHaveBeenCalledWith(expect.objectContaining({kbIds: ['9223372036854775806']})))
+  })
+
   it('cancels a running evaluation and clears its scope when topK changes', async () => {
     let pendingSignal: AbortSignal | undefined
     workspace.retrieve.mockImplementation((_body: unknown, signal?: AbortSignal) => {
@@ -363,7 +427,7 @@ describe('Multi-tenant & Multimodal Workspace Pages', () => {
     })
     wrap(<RetrievalLabPage />)
     await screen.findByText('test1')
-    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.click(await screen.findByText('检索模式评测'))
     fireEvent.change(await screen.findByRole('textbox', {name: '评测题集 JSON'}), {
       target: {value: '[{"question":"测试检索","expectedDocumentIds":["doc-a"]}]'},
     })
@@ -372,7 +436,7 @@ describe('Multi-tenant & Multimodal Workspace Pages', () => {
     fireEvent.change(screen.getByRole('spinbutton', {name: 'TopK'}), {target: {value: '9'}})
     await waitFor(() => expect(pendingSignal?.aborted).toBe(true))
     expect(screen.queryByText('运行中')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.click(await screen.findByText('检索模式评测'))
     expect(screen.getByRole('textbox', {name: '评测题集 JSON'})).toHaveValue('')
     expect(workspace.retrieve).toHaveBeenCalledTimes(1)
   })
@@ -398,7 +462,7 @@ describe('Multi-tenant & Multimodal Workspace Pages', () => {
     workspace.retrieve.mockRejectedValue(new GatewayApiError(403, 'ACCESS_DENIED', '当前账号无权限'))
     wrap(<RetrievalLabPage />)
     await screen.findByText('test1')
-    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.click(await screen.findByText('检索模式评测'))
     fireEvent.change(await screen.findByRole('textbox', {name: '评测题集 JSON'}), {
       target: {value: '[{"question":"测试检索","expectedDocumentIds":["doc-a"]}]'},
     })
@@ -416,7 +480,7 @@ describe('Multi-tenant & Multimodal Workspace Pages', () => {
     })
     wrap(<RetrievalLabPage />)
     await screen.findByText('test1')
-    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.click(await screen.findByText('检索模式评测'))
     fireEvent.change(await screen.findByRole('textbox', {name: '评测题集 JSON'}), {
       target: {value: '[{"question":"测试检索","expectedDocumentIds":["doc-a"]}]'},
     })

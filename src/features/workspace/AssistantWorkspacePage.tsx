@@ -37,6 +37,9 @@ import {
 import {AuthAssetImage} from '../../components/AuthAssetImage'
 import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
 import {RagDiagnostics, RagScoreTags} from './RagDiagnostics'
+import {RagRerankControl} from './RagRerankControl'
+import {WorkspaceRagGate} from './WorkspaceRagGate'
+import type {RagRerankMode} from '../../api/workspace'
 import './AssistantWorkspacePage.css'
 
 interface Turn {
@@ -295,7 +298,9 @@ function FormattedAnswer({text}: {readonly text: string}) {
   )
 }
 
-export const AssistantWorkspacePage = () => {
+export const AssistantWorkspacePage = () => <WorkspaceRagGate kind="assistant"><AssistantWorkspacePageContent /></WorkspaceRagGate>
+
+const AssistantWorkspacePageContent = () => {
   const {t} = useYaoguangPageI18n('assistant_workspace', ASSISTANT_WORKSPACE_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const [sessions, setSessions] = useState<Session[]>([{id: 's-1', index: 1, turns: []}])
@@ -308,6 +313,7 @@ export const AssistantWorkspacePage = () => {
   const [modalityFilter, setModalityFilter] = useState<ModalityFilter>('ALL')
   const [topK, setTopK] = useState(8)
   const [rerankEnabled, setRerankEnabled] = useState(false)
+  const [rerankMode, setRerankMode] = useState<RagRerankMode>('AUTO')
   const [queryRewriteEnabled, setQueryRewriteEnabled] = useState(false)
   const [question, setQuestion] = useState('')
   const [questionImage, setQuestionImage] = useState<File | null>(null)
@@ -391,6 +397,7 @@ export const AssistantWorkspacePage = () => {
         topK,
         history,
         rerankEnabled,
+        rerankMode: rerankEnabled ? rerankMode : undefined,
         queryRewriteEnabled,
       })
     },
@@ -515,8 +522,8 @@ export const AssistantWorkspacePage = () => {
         />
       </div>
       <Space wrap>
-        <Switch aria-label={t('rerankLabel')} checked={rerankEnabled} disabled={Boolean(questionImage)} onChange={setRerankEnabled} />
-        <Typography.Text>{t('rerankLabel')}</Typography.Text>
+        <RagRerankControl enabled={rerankEnabled} mode={rerankMode} disabled={Boolean(questionImage)}
+          onEnabledChange={setRerankEnabled} onModeChange={setRerankMode} />
         <Switch aria-label={t('rewriteLabel')} checked={queryRewriteEnabled} disabled={Boolean(questionImage)} onChange={setQueryRewriteEnabled} />
         <Typography.Text>{t('rewriteLabel')}</Typography.Text>
       </Space>

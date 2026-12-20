@@ -56,3 +56,7 @@ static-server 只提供静态站点、`/healthz` 与 `/api` 反向代理。生�
 ## 独立仓库发布
 
 [交付说明](README.md#application-delivery-no-package-publication)保留完整的初始化、校验与构建入口。本仓库是 `private: true` 的前端应用，不发布到 npm 或 Maven Central；SDK 发布由 web-sdk 独立负责。
+
+## 精排与评测权限
+
+检索实验室与知识问答先校验当前租户页面和动作授权；通用知识读取能力不等同于检索或问答执行权限。精排共用 AUTO、LOCAL、CLOUD 选择，展示服务端实际提供方、耗时和跳过或回退原因；云端精排仍由知识库出域策略决定。评测题集保留 question、字符串数组 expectedDocumentIds，可同时包含 caseId、reference、category，导出时保留这些注解。

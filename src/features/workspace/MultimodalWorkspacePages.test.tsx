@@ -6,6 +6,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react'
 import {MemoryRouter} from 'react-router-dom'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {GatewayApiError} from '../../api/client'
 import type {WorkspaceKnowledgeBase} from '../../api/workspace'
 import {CapabilityProvider} from '../../app/capabilities'
 import {authorizationFixture} from '../../test/permissionFixtures'
@@ -295,6 +296,135 @@ describe('Multi-tenant & Multimodal Workspace Pages', () => {
     expect(screen.getByText('星垣平台多模态检索规范')).toBeInTheDocument()
     expect(screen.getByText('P.5')).toBeInTheDocument()
     expect(workspace.fetchAssetBlob).toHaveBeenCalledWith('kb-public-1', 'asset-501', expect.anything())
+  })
+
+  it('sends score-specific thresholds and displays degraded retrieval without calling it an empty match', async () => {
+    workspace.retrieve.mockResolvedValue({
+      searchMode: 'HYBRID', hits: [], embeddingMs: 0, searchMs: 9, authorizedDocCount: 2,
+      retrievalReport: {status: 'DEGRADED', degraded: true, executedChannels: ['LEXICAL'], failedChannels: ['VECTOR'], stopReason: 'EMBEDDING_UNAVAILABLE'},
+      query: {original: '如何配置？', rewritten: '如何配置连接池？'},
+    })
+    wrap(<RetrievalLabPage />)
+    await screen.findByText('test1')
+    fireEvent.change(screen.getByPlaceholderText(/输入检索语句/), {target: {value: '如何配置？'}})
+    fireEvent.change(screen.getByRole('spinbutton', {name: '最低向量相似度'}), {target: {value: '0.6'}})
+    fireEvent.click(screen.getByRole('button', {name: '执行召回'}))
+    await waitFor(() => expect(workspace.retrieve).toHaveBeenCalledWith(expect.objectContaining({
+      minVectorScore: 0.6, searchMode: 'HYBRID', minScore: 0,
+    })))
+    expect(await screen.findByText(/检索已降级/)).toBeInTheDocument()
+    expect(screen.getByText(/VECTOR/)).toBeInTheDocument()
+    expect(screen.getByText(/如何配置连接池/)).toBeInTheDocument()
+  })
+
+  it('compares real retrieval modes and excludes failures from relevance averages', async () => {
+    workspace.retrieve.mockImplementation(async ({searchMode}: {searchMode: string}) => {
+      if (searchMode === 'VECTOR') throw new Error('Embedding service unavailable')
+      return {searchMode, hits: [{documentId: 'doc-a'}, {documentId: 'doc-a'}], embeddingMs: 1, searchMs: 2, authorizedDocCount: 2}
+    })
+    wrap(<RetrievalLabPage />)
+    await screen.findByText('test1')
+    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.change(await screen.findByRole('textbox', {name: '评测题集 JSON'}), {
+      target: {value: '[{"question":"测试检索","expectedDocumentIds":["doc-a"]}]'},
+    })
+    fireEvent.click(screen.getByRole('button', {name: '运行三种检索模式'}))
+    expect(await screen.findByText('已完成')).toBeInTheDocument()
+    expect(workspace.retrieve).toHaveBeenCalledTimes(3)
+    for (const mode of ['VECTOR', 'KEYWORD', 'HYBRID']) {
+      expect(workspace.retrieve).toHaveBeenCalledWith(expect.objectContaining({
+        query: '测试检索', searchMode: mode, topK: 8, rerankEnabled: false, queryRewriteEnabled: false,
+      }), expect.any(AbortSignal))
+    }
+    expect(screen.getByText('Embedding service unavailable')).toBeInTheDocument()
+    expect(screen.getAllByText('1.000').length).toBeGreaterThan(0)
+  })
+
+  it('provides the previous question to contextual query rewriting', async () => {
+    workspace.retrieve.mockResolvedValue({searchMode: 'HYBRID', hits: [], embeddingMs: 0, searchMs: 1, authorizedDocCount: 1})
+    wrap(<RetrievalLabPage />)
+    await screen.findByText('test1')
+    fireEvent.click(screen.getByRole('switch', {name: '查询改写'}))
+    fireEvent.change(await screen.findByRole('textbox', {name: '上一个问题'}), {target: {value: ' 如何配置数据库连接池？ '}})
+    fireEvent.change(screen.getByPlaceholderText(/输入检索语句/), {target: {value: '它的默认超时是多少？'}})
+    fireEvent.click(screen.getByRole('button', {name: '执行召回'}))
+    await waitFor(() => expect(workspace.retrieve).toHaveBeenCalledWith(expect.objectContaining({
+      queryRewriteEnabled: true,
+      history: [{question: '如何配置数据库连接池？', answer: ''}],
+      query: '它的默认超时是多少？',
+    })))
+  })
+
+  it('cancels a running evaluation and clears its scope when topK changes', async () => {
+    let pendingSignal: AbortSignal | undefined
+    workspace.retrieve.mockImplementation((_body: unknown, signal?: AbortSignal) => {
+      pendingSignal = signal
+      return new Promise(() => {})
+    })
+    wrap(<RetrievalLabPage />)
+    await screen.findByText('test1')
+    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.change(await screen.findByRole('textbox', {name: '评测题集 JSON'}), {
+      target: {value: '[{"question":"测试检索","expectedDocumentIds":["doc-a"]}]'},
+    })
+    fireEvent.click(screen.getByRole('button', {name: '运行三种检索模式'}))
+    await waitFor(() => expect(workspace.retrieve).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByRole('spinbutton', {name: 'TopK'}), {target: {value: '9'}})
+    await waitFor(() => expect(pendingSignal?.aborted).toBe(true))
+    expect(screen.queryByText('运行中')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('检索模式评测'))
+    expect(screen.getByRole('textbox', {name: '评测题集 JSON'})).toHaveValue('')
+    expect(workspace.retrieve).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves sparse server citation numbering and labels extractive fallback accurately', async () => {
+    workspace.answer.mockResolvedValue({
+      outcome: 'EXTRACTIVE_FALLBACK', answer: '按原文执行 [4]', model: 'chat-main',
+      authorizedDocCount: 1, embeddingMs: 1, searchMs: 1, generateMs: 1,
+      citations: [{citationIndex: 4, chunkId: 'c4', kbId: 'kb-private-1', documentId: 'd4',
+        documentRevisionId: 'r4', title: '有效来源', fileName: 'source.md', kbName: '知识库', folderName: '根目录',
+        sourceType: 'FILE', excerpt: '真实依据', score: 0.8, vectorScore: 0.8}],
+    })
+    const {container} = wrap(<AssistantWorkspacePage />)
+    await screen.findByText(/联合检索范围/)
+    fireEvent.change(await screen.findByPlaceholderText(/输入问题/), {target: {value: '如何处理？'}})
+    fireEvent.click(screen.getByText('发送提问'))
+    expect(await screen.findByText('已返回原文摘录')).toBeInTheDocument()
+    expect(container.querySelector('.yg-citation-index')).toHaveTextContent('4')
+    expect(screen.queryByText(/模型不可用/)).not.toBeInTheDocument()
+  })
+
+  it('stops the evaluation immediately when the authorization expires', async () => {
+    workspace.retrieve.mockRejectedValue(new GatewayApiError(403, 'ACCESS_DENIED', '当前账号无权限'))
+    wrap(<RetrievalLabPage />)
+    await screen.findByText('test1')
+    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.change(await screen.findByRole('textbox', {name: '评测题集 JSON'}), {
+      target: {value: '[{"question":"测试检索","expectedDocumentIds":["doc-a"]}]'},
+    })
+    fireEvent.click(screen.getByRole('button', {name: '运行三种检索模式'}))
+    expect(await screen.findByText('已停止')).toBeInTheDocument()
+    expect(workspace.retrieve).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('当前账号无权限')).toBeInTheDocument()
+  })
+
+  it('stops an evaluation without starting the remaining modes', async () => {
+    let pendingSignal: AbortSignal | undefined
+    workspace.retrieve.mockImplementation((_body: unknown, signal?: AbortSignal) => {
+      pendingSignal = signal
+      return new Promise(() => {})
+    })
+    wrap(<RetrievalLabPage />)
+    await screen.findByText('test1')
+    fireEvent.click(screen.getByText('检索模式评测'))
+    fireEvent.change(await screen.findByRole('textbox', {name: '评测题集 JSON'}), {
+      target: {value: '[{"question":"测试检索","expectedDocumentIds":["doc-a"]}]'},
+    })
+    fireEvent.click(screen.getByRole('button', {name: '运行三种检索模式'}))
+    await waitFor(() => expect(workspace.retrieve).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', {name: '停止评测'}))
+    expect(await screen.findByText('已停止')).toBeInTheDocument()
+    expect(pendingSignal?.aborted).toBe(true)
   })
 
   it('submits multimodal VQA with attached screenshot in AssistantWorkspacePage and renders image citations', async () => {

@@ -252,7 +252,25 @@ export interface WorkspaceAclSnapshot {
   readonly entries: readonly WorkspaceAclEntry[]
 }
 
+export type RagSearchMode = 'HYBRID' | 'VECTOR' | 'KEYWORD'
+
+export interface RagRetrievalOptions {
+  readonly rerankEnabled?: boolean
+  readonly queryRewriteEnabled?: boolean
+  readonly minVectorScore?: number
+  readonly minRerankScore?: number
+}
+
+export interface RagRetrievalReport {
+  readonly status: 'SUCCESS' | 'NO_EVIDENCE' | 'DEGRADED'
+  readonly degraded: boolean
+  readonly failedChannels: readonly string[]
+  readonly executedChannels: readonly string[]
+  readonly stopReason: string | null
+}
+
 export interface RetrievalHit {
+  readonly citationIndex?: number
   readonly kbId: string
   readonly kbName: string
   readonly kbScope?: KbScope
@@ -280,9 +298,18 @@ export interface RetrievalHit {
   readonly ftsScore?: number | null
   readonly rerankScore?: number | null
   readonly keywordMatched: boolean
+  readonly lexicalScore?: number | null
+  readonly fusionScore?: number | null
+  readonly finalScore?: number
+  readonly scoreType?: string
+  readonly matchedChannels?: readonly string[]
 }
 
 export interface RetrievalResponse {
+  readonly retrievalReport?: RagRetrievalReport
+  readonly degraded?: boolean
+  readonly degradationReason?: string | null
+  readonly query?: {readonly original: string; readonly rewritten: string}
   readonly hits: readonly RetrievalHit[]
   readonly searchMode: string
   readonly modalityFilter?: string
@@ -295,7 +322,10 @@ export interface RetrievalResponse {
 }
 
 export interface WorkspaceAnswerResponse {
-  readonly outcome: 'ANSWERED' | 'NO_EVIDENCE'
+  readonly outcome: 'ANSWERED' | 'NO_EVIDENCE' | 'EXTRACTIVE_FALLBACK' | 'PARTIAL_ANSWER' | 'INSUFFICIENT_EVIDENCE'
+  readonly orchestrationMode?: 'WORKFLOW'
+  readonly retrievalReport?: RagRetrievalReport
+  readonly query?: {readonly original: string; readonly rewritten: string}
   readonly answer: string
   readonly citations: readonly RetrievalHit[]
   readonly model: string
@@ -538,17 +568,18 @@ export const workspaceApi = {
   }) => apiRequest<WorkspaceAclSnapshot>(
     `${WS}/knowledge-bases/${encodeURIComponent(kbId)}/acl`, {method: 'PUT', body}),
 
-  retrieve: (body: {
+  retrieve: (body: RagRetrievalOptions & {
     kbIds: readonly string[]
     folderId?: string | null
     includeSubfolders?: boolean
     categoryId?: string | null
     query: string
+    history?: readonly {question: string; answer: string}[]
     searchMode: 'HYBRID' | 'VECTOR' | 'KEYWORD'
     modalityFilter?: ModalityFilter
     topK: number
     minScore?: number
-  }) => apiRequest<RetrievalResponse>(`${WS}/retrieve`, {method: 'POST', body}),
+  }, signal?: AbortSignal) => apiRequest<RetrievalResponse>(`${WS}/retrieve`, {method: 'POST', body, signal}),
 
   retrieveByImage: (params: {
     image: File
@@ -568,7 +599,7 @@ export const workspaceApi = {
     return apiRequest<RetrievalResponse>(`${WS}/retrieve/by-image`, {method: 'POST', body: form})
   },
 
-  answer: (body: {
+  answer: (body: RagRetrievalOptions & {
     kbIds: readonly string[]
     folderId?: string | null
     includeSubfolders?: boolean

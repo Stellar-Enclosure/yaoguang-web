@@ -36,6 +36,7 @@ import {
 } from '../../api/workspace'
 import {AuthAssetImage} from '../../components/AuthAssetImage'
 import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
+import {RagDiagnostics, RagScoreTags} from './RagDiagnostics'
 import './AssistantWorkspacePage.css'
 
 interface Turn {
@@ -80,6 +81,9 @@ const ASSISTANT_WORKSPACE_FALLBACK = {
     modalityImageOnly: '仅图片',
     modalityTableOnly: '仅表格',
     topKLabel: '召回条数 (TopK)',
+    rerankLabel: '启用精排',
+    rewriteLabel: '查询改写',
+    outcomeFallback: '已返回原文摘录',
     emptyTitle: '提问或粘贴截图，即刻跨库检索',
     emptyNoKbStatus: '暂无可用知识库，请先在知识库工作区创建',
     samplePrompt1: '汇总当前知识库中的核心架构与设计规范',
@@ -144,6 +148,9 @@ const ASSISTANT_WORKSPACE_FALLBACK = {
     modalityImageOnly: 'Image Only',
     modalityTableOnly: 'Table Only',
     topKLabel: 'TopK',
+    rerankLabel: 'Rerank',
+    rewriteLabel: 'Rewrite query',
+    outcomeFallback: 'Source excerpts returned',
     emptyTitle: 'Ask or Paste a Screenshot to Search',
     emptyNoKbStatus: 'No accessible knowledge base yet',
     samplePrompt1: 'Summarize core architecture guidelines in the selected KBs',
@@ -300,6 +307,8 @@ export const AssistantWorkspacePage = () => {
   const [searchMode, setSearchMode] = useState<'HYBRID' | 'VECTOR' | 'KEYWORD'>('HYBRID')
   const [modalityFilter, setModalityFilter] = useState<ModalityFilter>('ALL')
   const [topK, setTopK] = useState(8)
+  const [rerankEnabled, setRerankEnabled] = useState(false)
+  const [queryRewriteEnabled, setQueryRewriteEnabled] = useState(false)
   const [question, setQuestion] = useState('')
   const [questionImage, setQuestionImage] = useState<File | null>(null)
   const [pendingTurn, setPendingTurn] = useState<{question: string; imageName?: string} | null>(null)
@@ -381,6 +390,8 @@ export const AssistantWorkspacePage = () => {
         modalityFilter,
         topK,
         history,
+        rerankEnabled,
+        queryRewriteEnabled,
       })
     },
     onMutate: (payload) => {
@@ -503,6 +514,12 @@ export const AssistantWorkspacePage = () => {
           ]}
         />
       </div>
+      <Space wrap>
+        <Switch aria-label={t('rerankLabel')} checked={rerankEnabled} disabled={Boolean(questionImage)} onChange={setRerankEnabled} />
+        <Typography.Text>{t('rerankLabel')}</Typography.Text>
+        <Switch aria-label={t('rewriteLabel')} checked={queryRewriteEnabled} disabled={Boolean(questionImage)} onChange={setQueryRewriteEnabled} />
+        <Typography.Text>{t('rewriteLabel')}</Typography.Text>
+      </Space>
       <div className="yg-filter-field">
         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
           <span className="yg-filter-label">{t('topKLabel')}</span>
@@ -689,13 +706,14 @@ export const AssistantWorkspacePage = () => {
                             <StellarSparkIcon size={18} />
                           </div>
                           <div className="yg-assistant-card">
+                            <RagDiagnostics report={turn.response.retrievalReport} query={turn.response.query} />
                             <FormattedAnswer text={turn.response.answer} />
 
                             <div className="yg-answer-meta">
                               <div className="yg-meta-left">
                                 {turn.response.outcome !== 'ANSWERED' && (
                                   <span className="yg-chip yg-chip--warn">
-                                    {turn.response.outcome === 'NO_EVIDENCE' ? t('outcomeNoHit') : t('outcomePartial')}
+                                    {turn.response.outcome === 'NO_EVIDENCE' ? t('outcomeNoHit') : turn.response.outcome === 'EXTRACTIVE_FALLBACK' ? t('outcomeFallback') : t('outcomePartial')}
                                   </span>
                                 )}
                                 {turn.response.multimodalUsed && (
@@ -763,7 +781,7 @@ export const AssistantWorkspacePage = () => {
                                         <div className="yg-citation-main">
                                           <div className="yg-citation-row-title">
                                             <div className="yg-citation-title-group">
-                                              <span className="yg-citation-index">{idx + 1}</span>
+                                              <span className="yg-citation-index">{hit.citationIndex ?? idx + 1}</span>
                                               <Typography.Text strong style={{fontSize: 13}}>
                                                 {hit.title || hit.fileName}
                                               </Typography.Text>
@@ -790,12 +808,9 @@ export const AssistantWorkspacePage = () => {
                                               </Button>
                                             )}
                                           </div>
+                                          <RagScoreTags hit={hit} />
                                           <div className="yg-citation-meta-line">
                                             <span>{`${hit.kbName} / ${hit.folderName}`}</span>
-                                            <span>
-                                              {t('combinedScoreTag', {score: hit.score})}
-                                              {hit.vectorScore !== null ? ` · ${t('vectorScoreTag', {score: hit.vectorScore})}` : ''}
-                                            </span>
                                           </div>
                                           <div className={`yg-citation-excerpt ${chunkExpanded ? 'is-full' : ''}`}>
                                             {hit.excerpt}

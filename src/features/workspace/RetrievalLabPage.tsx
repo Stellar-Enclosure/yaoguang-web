@@ -22,6 +22,8 @@ import {
   type ModalityFilter,
   type RetrievalResponse,
 } from '../../api/workspace'
+import {RagDiagnostics, RagScoreTags} from './RagDiagnostics'
+import {RagEvaluationPanel} from './RagEvaluationPanel'
 import {AuthAssetImage} from '../../components/AuthAssetImage'
 import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
 
@@ -52,7 +54,13 @@ const RETRIEVAL_LAB_FALLBACK = {
     modalityImageOnly: '仅图片视觉',
     modalityTableOnly: '仅结构化表格',
     topKLabel: 'TopK',
-    minScoreLabel: '最低分',
+    minScoreLabel: '最低最终分',
+    minVectorLabel: '最低向量相似度',
+    minRerankLabel: '最低精排分',
+    rerankLabel: '启用精排',
+    rewriteLabel: '查询改写',
+    queryContextLabel: '上一个问题',
+    queryContextPlaceholder: '输入上一个问题，用于解析“它”“这个配置”等指代',
     selectedImageAlert: '已选择以图检索图片：{name}（{kb} KB）',
     removeImageBtn: '移除图片',
     imageSearchBtn: '以图检索',
@@ -106,7 +114,13 @@ const RETRIEVAL_LAB_FALLBACK = {
     modalityImageOnly: 'Visual Images Only',
     modalityTableOnly: 'Tables Only',
     topKLabel: 'TopK',
-    minScoreLabel: 'Min Score',
+    minScoreLabel: 'Min final score',
+    minVectorLabel: 'Min vector similarity',
+    minRerankLabel: 'Min rerank score',
+    rerankLabel: 'Rerank',
+    rewriteLabel: 'Rewrite query',
+    queryContextLabel: 'Previous question',
+    queryContextPlaceholder: 'Enter the previous question to resolve references such as it or that setting',
     selectedImageAlert: 'Selected image for retrieval: {name} ({kb} KB)',
     removeImageBtn: 'Remove Image',
     imageSearchBtn: 'Image Search',
@@ -147,7 +161,12 @@ export const RetrievalLabPage = () => {
   const [modalityFilter, setModalityFilter] = useState<ModalityFilter>('ALL')
   const [topK, setTopK] = useState(8)
   const [minScore, setMinScore] = useState(0)
+  const [minVectorScore, setMinVectorScore] = useState<number | null>(null)
+  const [minRerankScore, setMinRerankScore] = useState<number | null>(null)
+  const [rerankEnabled, setRerankEnabled] = useState(false)
+  const [queryRewriteEnabled, setQueryRewriteEnabled] = useState(false)
   const [query, setQuery] = useState('')
+  const [queryContext, setQueryContext] = useState('')
   const [queryImage, setQueryImage] = useState<File | null>(null)
   const [result, setResult] = useState<RetrievalResponse | null>(null)
   const imageInputRef = useRef<HTMLInputElement | null>(null)
@@ -193,10 +212,15 @@ export const RetrievalLabPage = () => {
         includeSubfolders,
         categoryId,
         query: query.trim(),
+        history: queryRewriteEnabled && queryContext.trim() ? [{question: queryContext.trim(), answer: ''}] : undefined,
         searchMode,
         modalityFilter,
         topK,
         minScore,
+        minVectorScore: searchMode === 'KEYWORD' ? undefined : minVectorScore ?? undefined,
+        minRerankScore: rerankEnabled ? minRerankScore ?? undefined : undefined,
+        rerankEnabled,
+        queryRewriteEnabled,
       })
     },
     onSuccess: (data) => setResult(data),
@@ -289,14 +313,35 @@ export const RetrievalLabPage = () => {
             />
             <Space size={4}>
               <Typography.Text type="secondary">{t('topKLabel')}</Typography.Text>
-              <InputNumber min={1} max={30} value={topK} onChange={(v) => setTopK(v ?? 8)} style={{width: 68}} />
+              <InputNumber aria-label={t('topKLabel')} min={1} max={30} value={topK} onChange={(v) => setTopK(v ?? 8)} style={{width: 68}} />
             </Space>
             <Space size={4}>
               <Typography.Text type="secondary">{t('minScoreLabel')}</Typography.Text>
-              <InputNumber min={0} max={1} step={0.01} value={minScore} onChange={(v) => setMinScore(v ?? 0)} style={{width: 78}} />
+              <InputNumber aria-label={t('minScoreLabel')} disabled={Boolean(queryImage)} min={0} max={1} step={0.01} value={minScore} onChange={(v) => setMinScore(v ?? 0)} style={{width: 78}} />
+            </Space>
+            <Space size={4}>
+              <Typography.Text type="secondary">{t('minVectorLabel')}</Typography.Text>
+              <InputNumber aria-label={t('minVectorLabel')} disabled={Boolean(queryImage) || searchMode === 'KEYWORD'} min={0} max={1} step={0.05}
+                value={minVectorScore} onChange={setMinVectorScore} style={{width: 78}} />
+            </Space>
+            <Space size={4}>
+              <Typography.Text type="secondary">{t('minRerankLabel')}</Typography.Text>
+              <InputNumber aria-label={t('minRerankLabel')} disabled={Boolean(queryImage) || !rerankEnabled} min={0} max={1} step={0.05}
+                value={minRerankScore} onChange={setMinRerankScore} style={{width: 78}} />
+            </Space>
+            <Space size={4}>
+              <Switch aria-label={t('rerankLabel')} disabled={Boolean(queryImage)} checked={rerankEnabled} onChange={setRerankEnabled} />
+              <Typography.Text>{t('rerankLabel')}</Typography.Text>
+            </Space>
+            <Space size={4}>
+              <Switch aria-label={t('rewriteLabel')} disabled={Boolean(queryImage)} checked={queryRewriteEnabled} onChange={setQueryRewriteEnabled} />
+              <Typography.Text>{t('rewriteLabel')}</Typography.Text>
             </Space>
           </Space>
 
+          {queryRewriteEnabled && !queryImage && <Input.TextArea aria-label={t('queryContextLabel')}
+            placeholder={t('queryContextPlaceholder')} value={queryContext}
+            onChange={event => setQueryContext(event.target.value)} maxLength={2000} autoSize={{minRows: 1, maxRows: 3}} />}
           <input
             ref={imageInputRef}
             type="file"
@@ -371,6 +416,7 @@ export const RetrievalLabPage = () => {
                 </Space>
               )}
             >
+              <RagDiagnostics report={result.retrievalReport} query={result.query} />
               {result.extractedQuery && (
                 <Alert
                   type="success"
@@ -408,11 +454,7 @@ export const RetrievalLabPage = () => {
                             {hit.headingPath && <Tag>{hit.headingPath}</Tag>}
                             <Tag>{`${hit.kbName} / ${hit.folderName}`}</Tag>
                             {hit.categoryName && <Tag color="purple">{hit.categoryName}</Tag>}
-                            <Tag color="gold">{t('combinedScoreTag', {score: hit.score})}</Tag>
-                            {hit.vectorScore !== null && <Tag color="cyan">{t('vectorScoreTag', {score: hit.vectorScore})}</Tag>}
-                            {hit.ftsScore !== null && hit.ftsScore !== undefined && (
-                              <Tag color="lime">{t('ftsScoreTag', {score: hit.ftsScore})}</Tag>
-                            )}
+                            <RagScoreTags hit={hit} />
                             {hit.keywordMatched && <Tag color="green">{t('keywordMatchedTag')}</Tag>}
                           </Space>
                           <Typography.Paragraph style={{whiteSpace: 'pre-wrap', marginBottom: 0}}>
@@ -428,6 +470,8 @@ export const RetrievalLabPage = () => {
           )}
         </Space>
       </Card>
+      <RagEvaluationPanel key={JSON.stringify([effectiveKbIds, topK, folderId, includeSubfolders, categoryId])} kbIds={effectiveKbIds} topK={topK} folderId={singleKbId ? folderId : undefined}
+        includeSubfolders={includeSubfolders} categoryId={categoryId} />
     </Space>
   )
 }

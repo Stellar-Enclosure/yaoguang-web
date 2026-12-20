@@ -12,6 +12,7 @@ import {
 } from './tianshuI18n'
 import {buildYaoguangCatalogPages} from '../workbench/routes'
 import {CategoriesPage} from '../features/workspace/CategoriesPage'
+import {RagRerankControl} from '../features/workspace/RagRerankControl'
 import {GlobalJobsPage} from '../features/workspace/GlobalJobsPage'
 
 const workspaceMocks = vi.hoisted(() => ({
@@ -167,6 +168,21 @@ describe('tianshuI18n runtime integration', () => {
 
     view.unmount()
     expect(disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves the rerank action when the common dictionary also has an enabled key', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      success: true, code: 200, data: {pages: {common: {enabled: '启用', mode: '模式', auto: '自动'},
+        rag_rerank: {title: '精排词典已加载'}}, elements: {}},
+    })))
+    render(<>
+      <I18nProbe pageCode="rag_rerank" />
+      <RagRerankControl mode="AUTO" enabled onEnabledChange={vi.fn()} onModeChange={vi.fn()} />
+    </>)
+    await screen.findByText('精排词典已加载')
+    expect(screen.getByRole('switch', {name: '启用精排'})).toBeChecked()
+    expect(screen.getByRole('combobox', {name: '精排策略'})).toBeInTheDocument()
+    expect(screen.getByText('AUTO（按知识库策略）')).toBeInTheDocument()
   })
 
   it('fetches Tianshu v2 runtime overrides in one call with 30s in-memory cache and graceful fallback', async () => {

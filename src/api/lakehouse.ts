@@ -253,7 +253,7 @@ export const lakehouseApi = {
   updateCatalogTable: (tableId: string, body: {description: string; sensitivityLevel: string}) =>
     apiRequest<CatalogTableItem>(`${BASE}/catalog/tables/${encodeURIComponent(tableId)}`, {
       method: 'PUT',
-      body: JSON.stringify(body),
+      body,
     }),
 
   previewCatalogTable: (tableId: string) =>
@@ -265,13 +265,13 @@ export const lakehouseApi = {
   createDataset: (body: Record<string, unknown>) =>
     apiRequest<{id: string; code: string; status: string}>(`${BASE}/datasets`, {
       method: 'POST',
-      body: JSON.stringify(body),
+      body,
     }),
 
   updateDataset: (datasetId: string, body: Record<string, unknown>) =>
     apiRequest<{id: string; code: string; status: string}>(`${BASE}/datasets/${encodeURIComponent(datasetId)}`, {
       method: 'PUT',
-      body: JSON.stringify(body),
+      body,
     }),
 
   listMetrics: (params: {domain?: string; status?: string; keyword?: string; page?: number; pageSize?: number} = {}) =>
@@ -282,13 +282,13 @@ export const lakehouseApi = {
   createMetric: (body: Record<string, unknown>) =>
     apiRequest<{id: string; code: string; status: string}>(`${BASE}/metrics`, {
       method: 'POST',
-      body: JSON.stringify(body),
+      body,
     }),
 
   updateMetric: (metricId: string, body: Record<string, unknown>) =>
     apiRequest<{id: string; code: string; status: string}>(`${BASE}/metrics/${encodeURIComponent(metricId)}`, {
       method: 'PUT',
-      body: JSON.stringify(body),
+      body,
     }),
 
   publishMetric: (metricId: string) =>
@@ -300,7 +300,7 @@ export const lakehouseApi = {
   trialMetric: (metricId: string, body: {timeRange?: string; timeGrain?: string; dimensions?: readonly string[]} = {}) =>
     apiRequest<MetricTrialResult>(`${BASE}/metrics/${encodeURIComponent(metricId)}/trial`, {
       method: 'POST',
-      body: JSON.stringify(body),
+      body,
     }),
 
   listTerms: (params: {domain?: string; keyword?: string; page?: number; pageSize?: number} = {}) =>
@@ -311,13 +311,13 @@ export const lakehouseApi = {
   createTerm: (body: Record<string, unknown>) =>
     apiRequest<{id: string; term: string}>(`${BASE}/terms`, {
       method: 'POST',
-      body: JSON.stringify(body),
+      body,
     }),
 
   updateTerm: (termId: string, body: Record<string, unknown>) =>
     apiRequest<{id: string; term: string}>(`${BASE}/terms/${encodeURIComponent(termId)}`, {
       method: 'PUT',
-      body: JSON.stringify(body),
+      body,
     }),
 
   deleteTerm: (termId: string) =>
@@ -338,13 +338,13 @@ export const lakehouseApi = {
   }) =>
     apiRequest<AskRecordItem>(`${BASE}/ask/query`, {
       method: 'POST',
-      body: JSON.stringify(body),
+      body,
     }),
 
   submitAskFeedback: (recordId: string, feedback: 'UP' | 'DOWN' | 'NONE') =>
     apiRequest<{id: string; feedback: string}>(`${BASE}/ask/records/${encodeURIComponent(recordId)}/feedback`, {
       method: 'POST',
-      body: JSON.stringify({feedback}),
+      body: {feedback},
     }),
 
   listEvalCases: () =>

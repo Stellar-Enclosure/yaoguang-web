@@ -1,6 +1,10 @@
 import {PictureOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
+  useEmbeddedWorkbench,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   Alert,
   Button,
@@ -503,7 +507,7 @@ const buildFolderTreeNodes = (
 }
 
 const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
-  const {t} = useYaoguangPageI18n('knowledge_base_detail', KB_DETAIL_FALLBACK)
+  const {t, isEn} = useYaoguangPageI18n('knowledge_base_detail', KB_DETAIL_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -543,9 +547,9 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
   const [draftSearch, setDraftSearch] = useState('')
   const [searchText, setSearchText] = useState('')
   const [docPageNo, setDocPageNo] = useState(1)
-  const [docPageSize, setDocPageSize] = useState(10)
+  const [docPageSize, setDocPageSize] = useState(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [wikiPageNo, setWikiPageNo] = useState(1)
-  const [wikiPageSize, setWikiPageSize] = useState(10)
+  const [wikiPageSize, setWikiPageSize] = useState(DEFAULT_WORKSPACE_PAGE_SIZE)
 
   // Modals & Drawers
   const [folderModal, setFolderModal] = useState<{open: boolean; editing?: WorkspaceFolder; parentId?: string | null}>({open: false})
@@ -858,41 +862,62 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                   <Space orientation="vertical" size="middle" style={{width: '100%', minWidth: 0}}>
                     <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8}}>
                       <Space wrap>
-                        <Input
-                          allowClear
-                          placeholder={t('searchTitlePlaceholder')}
-                          style={{width: 200}}
-                          value={draftSearch}
-                          onChange={(e) => {
-                            setDraftSearch(e.target.value)
-                            if (!e.target.value) {
-                              setSearchText('')
-                              setDocPageNo(1)
-                            }
-                          }}
-                          onPressEnter={() => { setSearchText(draftSearch.trim()); setDocPageNo(1) }}
-                        />
-                        <Select
-                          allowClear
-                          style={{width: 140}}
-                          placeholder={t('filterCategoryPlaceholder')}
-                          value={categoryFilter}
-                          onChange={(v) => { setCategoryFilter(v); setDocPageNo(1) }}
-                          options={categories.map((c) => ({value: c.id, label: c.name}))}
-                        />
-                        <Select
-                          allowClear
-                          style={{width: 130}}
-                          placeholder={t('filterSourceTypePlaceholder')}
-                          value={sourceTypeFilter}
-                          onChange={(v) => { setSourceTypeFilter(v); setDocPageNo(1) }}
-                          options={[
-                            {value: 'FILE', label: t('sourceFile')},
-                            {value: 'IMAGE', label: t('sourceImage')},
-                            {value: 'TEXT', label: t('sourceText')},
-                            {value: 'QA_PAIR', label: t('sourceQaPair')},
-                          ]}
-                        />
+                        <span style={{display: 'inline-flex', alignItems: 'center', gap: 4}}>
+                          <label htmlFor="kb-doc-search-title" style={{whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 500, color: '#334155'}}>
+                            {t('searchTitlePlaceholder')}{isEn ? ':' : '：'}
+                          </label>
+                          <Input
+                            id="kb-doc-search-title"
+                            allowClear
+                            placeholder={isEn ? 'Enter' : '请输入'}
+                            aria-label={t('searchTitlePlaceholder')}
+                            style={{width: 180}}
+                            value={draftSearch}
+                            onChange={(e) => {
+                              setDraftSearch(e.target.value)
+                              if (!e.target.value) {
+                                setSearchText('')
+                                setDocPageNo(1)
+                              }
+                            }}
+                            onPressEnter={() => { setSearchText(draftSearch.trim()); setDocPageNo(1) }}
+                          />
+                        </span>
+                        <span style={{display: 'inline-flex', alignItems: 'center', gap: 4}}>
+                          <label htmlFor="kb-doc-filter-category" style={{whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 500, color: '#334155'}}>
+                            {t('filterCategoryPlaceholder')}{isEn ? ':' : '：'}
+                          </label>
+                          <Select
+                            id="kb-doc-filter-category"
+                            allowClear
+                            style={{width: 140}}
+                            placeholder={isEn ? 'Select' : '请选择'}
+                            aria-label={t('filterCategoryPlaceholder')}
+                            value={categoryFilter}
+                            onChange={(v) => { setCategoryFilter(v); setDocPageNo(1) }}
+                            options={categories.map((c) => ({value: c.id, label: c.name}))}
+                          />
+                        </span>
+                        <span style={{display: 'inline-flex', alignItems: 'center', gap: 4}}>
+                          <label htmlFor="kb-doc-filter-source" style={{whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 500, color: '#334155'}}>
+                            {t('filterSourceTypePlaceholder')}{isEn ? ':' : '：'}
+                          </label>
+                          <Select
+                            id="kb-doc-filter-source"
+                            allowClear
+                            style={{width: 130}}
+                            placeholder={isEn ? 'Select' : '请选择'}
+                            aria-label={t('filterSourceTypePlaceholder')}
+                            value={sourceTypeFilter}
+                            onChange={(v) => { setSourceTypeFilter(v); setDocPageNo(1) }}
+                            options={[
+                              {value: 'FILE', label: t('sourceFile')},
+                              {value: 'IMAGE', label: t('sourceImage')},
+                              {value: 'TEXT', label: t('sourceText')},
+                              {value: 'QA_PAIR', label: t('sourceQaPair')},
+                            ]}
+                          />
+                        </span>
                         {selectedFolderId && (
                           <Space size={4}>
                             <Typography.Text type="secondary">{t('includeSubfolders')}</Typography.Text>
@@ -971,7 +996,7 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                         current: docPageNo,
                         pageSize: docPageSize,
                         showSizeChanger: true,
-                        pageSizeOptions: [10, 20, 50],
+                        pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
                         showTotal: (total) => t('paginationTotal', {total}),
                         onChange: (p, s) => {
                           if (s !== docPageSize) {
@@ -1069,7 +1094,7 @@ const KnowledgeBaseInner = ({kbId}: {readonly kbId: string}) => {
                       current: wikiPageNo,
                       pageSize: wikiPageSize,
                       showSizeChanger: true,
-                      pageSizeOptions: [10, 20, 50],
+                      pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
                       showTotal: (total) => t('paginationTotal', {total}),
                       onChange: (p, s) => {
                         if (s !== wikiPageSize) {

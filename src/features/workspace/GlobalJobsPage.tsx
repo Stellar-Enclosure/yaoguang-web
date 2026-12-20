@@ -1,6 +1,12 @@
 import {ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
+  WorkspaceList,
+  WorkspaceTable,
+  useEmbeddedWorkbench,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {Alert, Button, Select, Space, Tag, Typography} from 'antd'
 import {useState} from 'react'
 import {knowledgeApi} from '../../api/knowledge'
@@ -47,7 +53,7 @@ const GLOBAL_JOBS_FALLBACK = {
 } as const
 
 export const GlobalJobsPage = () => {
-  const {t} = useYaoguangPageI18n('global_jobs', GLOBAL_JOBS_FALLBACK)
+  const {t, isEn} = useYaoguangPageI18n('global_jobs', GLOBAL_JOBS_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKbId, setDraftKbId] = useState<string | undefined>()
@@ -55,7 +61,7 @@ export const GlobalJobsPage = () => {
   const [kbId, setKbId] = useState<string | undefined>()
   const [status, setStatus] = useState<string | undefined>()
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_WORKSPACE_PAGE_SIZE)
 
   const kbsQuery = useQuery({
     queryKey: ['workspace', 'kbs'],
@@ -102,39 +108,51 @@ export const GlobalJobsPage = () => {
           onSearch: applyFilter,
           onReset: resetFilter,
           loading: jobsQuery.isFetching,
-          items: [
-            <Select
-              key="kb"
-              allowClear
-              style={{width: '100%'}}
-              placeholder={t('kbPlaceholder')}
-              value={draftKbId}
-              onChange={(v) => {
-                setDraftKbId(v)
-                setKbId(v)
-                setPageNo(1)
-              }}
-              options={(kbsQuery.data?.items ?? []).map((kb) => ({value: kb.id, label: kb.name}))}
-            />,
-            <Select
-              key="status"
-              allowClear
-              style={{width: '100%'}}
-              placeholder={t('statusPlaceholder')}
-              value={draftStatus}
-              onChange={(v) => {
-                setDraftStatus(v)
-                setStatus(v)
-                setPageNo(1)
-              }}
-              options={[
-                {value: 'QUEUED', label: 'QUEUED'},
-                {value: 'RUNNING', label: 'RUNNING'},
-                {value: 'SUCCEEDED', label: 'SUCCEEDED'},
-                {value: 'FAILED', label: 'FAILED'},
-                {value: 'STALE', label: 'STALE'},
-              ]}
-            />,
+          fields: [
+            {
+              key: 'kb',
+              label: t('colKbName'),
+              control: (
+                <Select
+                  allowClear
+                  style={{width: '100%'}}
+                  placeholder={isEn ? 'Select' : '请选择'}
+                  aria-label={t('colKbName')}
+                  value={draftKbId}
+                  onChange={(v) => {
+                    setDraftKbId(v)
+                    setKbId(v)
+                    setPageNo(1)
+                  }}
+                  options={(kbsQuery.data?.items ?? []).map((kb) => ({value: kb.id, label: kb.name}))}
+                />
+              ),
+            },
+            {
+              key: 'status',
+              label: t('statusPlaceholder'),
+              control: (
+                <Select
+                  allowClear
+                  style={{width: '100%'}}
+                  placeholder={isEn ? 'Select' : '请选择'}
+                  aria-label={t('statusPlaceholder')}
+                  value={draftStatus}
+                  onChange={(v) => {
+                    setDraftStatus(v)
+                    setStatus(v)
+                    setPageNo(1)
+                  }}
+                  options={[
+                    {value: 'QUEUED', label: 'QUEUED'},
+                    {value: 'RUNNING', label: 'RUNNING'},
+                    {value: 'SUCCEEDED', label: 'SUCCEEDED'},
+                    {value: 'FAILED', label: 'FAILED'},
+                    {value: 'STALE', label: 'STALE'},
+                  ]}
+                />
+              ),
+            },
           ],
         }}
         actions={(
@@ -156,7 +174,7 @@ export const GlobalJobsPage = () => {
           pageSize,
           total,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: (p, s) => {
             if (s !== pageSize) {
               setPageSize(s)

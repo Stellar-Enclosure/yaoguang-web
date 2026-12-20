@@ -1,3 +1,4 @@
+import {DEFAULT_WORKSPACE_PAGE_SIZE} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {apiRequest} from './client'
 import {newIdempotencyKey} from './trace'
 import type {KnowledgeJob} from './knowledge'
@@ -124,7 +125,7 @@ export const wikiApi = {
     search: filter.search,
     tag: filter.tag,
     page: filter.page ?? 1,
-    size: filter.size ?? 20,
+    size: filter.size ?? DEFAULT_WORKSPACE_PAGE_SIZE,
   })}`, { signal }),
   /** API-024 POST .../wiki/generation-jobs：202 只代表任务受理。 */
   createGenerationJob: (kbId: string, command: WikiGenerationCommand) =>

@@ -1,6 +1,12 @@
 import {DeploymentUnitOutlined, PlusOutlined, ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
+  WorkspaceList,
+  WorkspaceTable,
+  useEmbeddedWorkbench,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {Alert, Button, Form, Input, Modal, Select, Space, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
@@ -80,7 +86,7 @@ const WIKI_CENTER_FALLBACK = {
 } as const
 
 export const WikiCenterPage = () => {
-  const {t} = useYaoguangPageI18n('wiki_center', WIKI_CENTER_FALLBACK)
+  const {t, isEn} = useYaoguangPageI18n('wiki_center', WIKI_CENTER_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -89,7 +95,7 @@ export const WikiCenterPage = () => {
   const [draftSearch, setDraftSearch] = useState('')
   const [search, setSearch] = useState('')
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [createOpen, setCreateOpen] = useState(false)
   const [form] = Form.useForm<{title: string; slug?: string; categoryId?: string; tags?: string[]; markdown?: string}>()
 
@@ -155,37 +161,49 @@ export const WikiCenterPage = () => {
     onSearch: applyFilter,
     onReset: resetFilter,
     loading: pagesQuery.isFetching,
-    items: [
-      <Select
-        key="kb"
-        style={{width: '100%'}}
-        placeholder={t('selectKbPlaceholder')}
-        value={effectiveKbId}
-        onChange={(v) => {
-          setSelectedKbId(v)
-          setPageNo(1)
-          setSearchParams({kbId: v}, {replace: true})
-        }}
-        options={kbItems.map((kb) => {
-          const prefix = kb.kbScope === 'PLATFORM_PUBLIC' || kb.officialPublic
-            ? t('badgeOfficialPublic')
-            : t('badgeTenant')
-          return {value: kb.id, label: `${prefix}${kb.name}`}
-        })}
-      />,
-      <Input
-        key="search"
-        allowClear
-        placeholder={t('searchPlaceholder')}
-        value={draftSearch}
-        onChange={(e) => {
-          setDraftSearch(e.target.value)
-          if (!e.target.value) {
-            setSearch('')
-            setPageNo(1)
-          }
-        }}
-      />,
+    fields: [
+      {
+        key: 'kb',
+        label: isEn ? 'Knowledge Base' : '知识库',
+        control: (
+          <Select
+            style={{width: '100%'}}
+            placeholder={isEn ? 'Select' : '请选择'}
+            aria-label={isEn ? 'Knowledge Base' : '知识库'}
+            value={effectiveKbId}
+            onChange={(v) => {
+              setSelectedKbId(v)
+              setPageNo(1)
+              setSearchParams({kbId: v}, {replace: true})
+            }}
+            options={kbItems.map((kb) => {
+              const prefix = kb.kbScope === 'PLATFORM_PUBLIC' || kb.officialPublic
+                ? t('badgeOfficialPublic')
+                : t('badgeTenant')
+              return {value: kb.id, label: `${prefix}${kb.name}`}
+            })}
+          />
+        ),
+      },
+      {
+        key: 'search',
+        label: isEn ? 'Keyword' : '关键词',
+        control: (
+          <Input
+            allowClear
+            placeholder={t('searchPlaceholder')}
+            aria-label={isEn ? 'Keyword' : '关键词'}
+            value={draftSearch}
+            onChange={(e) => {
+              setDraftSearch(e.target.value)
+              if (!e.target.value) {
+                setSearch('')
+                setPageNo(1)
+              }
+            }}
+          />
+        ),
+      },
     ],
   }
 
@@ -228,7 +246,7 @@ export const WikiCenterPage = () => {
           pageSize,
           total: allPages.length,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: (p, s) => {
             if (s !== pageSize) {
               setPageSize(s)

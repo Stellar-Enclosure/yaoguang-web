@@ -1,3 +1,4 @@
+import {DEFAULT_WORKSPACE_PAGE_SIZE} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {apiRequest} from './client'
 import {newIdempotencyKey} from './trace'
 import type {Page} from './types'
@@ -188,7 +189,7 @@ export const knowledgeApi = {
   ) => apiRequest<Page<KnowledgeBase>>(`${admin}/knowledge-bases${query({
     name: filter.name,
     page: filter.page ?? 1,
-    size: filter.size ?? 20,
+    size: filter.size ?? DEFAULT_WORKSPACE_PAGE_SIZE,
   })}`, { signal }),
   /** API-009 POST /knowledge-bases（Idempotency-Key 必填）。 */
   createKnowledgeBase: (command: KnowledgeBaseCommand) =>
@@ -210,7 +211,7 @@ export const knowledgeApi = {
   replaceMembers: (kbId: string, command: KnowledgeMembersCommand) =>
     apiRequest<KnowledgeMembers>(`${kbPath(kbId)}/members`, { method: 'PUT', body: command }),
   /** API-014 GET /knowledge-bases/{kbId}/documents */
-  documents: (kbId: string, page = 1, size = 20, signal?: AbortSignal) =>
+  documents: (kbId: string, page = 1, size = DEFAULT_WORKSPACE_PAGE_SIZE, signal?: AbortSignal) =>
     apiRequest<Page<KnowledgeDocument>>(`${kbPath(kbId)}/documents${query({page, size})}`, {
       signal,
     }),
@@ -250,7 +251,7 @@ export const knowledgeApi = {
   ) => apiRequest<Page<KnowledgeJob>>(`${kbPath(kbId)}/jobs${query({
     status: filter.status,
     page: filter.page ?? 1,
-    size: filter.size ?? 20,
+    size: filter.size ?? DEFAULT_WORKSPACE_PAGE_SIZE,
   })}`, { signal }),
   /** API-021 POST /knowledge-jobs/{jobId}/retries */
   retryJob: (jobId: string, expectedRevision: number) =>

@@ -1,6 +1,12 @@
 import {PlusOutlined, ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
+  WorkspaceList,
+  WorkspaceTable,
+  useEmbeddedWorkbench,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {Alert, AutoComplete, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
@@ -174,7 +180,7 @@ const KNOWLEDGE_BASES_FALLBACK = {
 } as const
 
 export const KnowledgeBasesPage = () => {
-  const {t} = useYaoguangPageI18n('knowledge_bases', KNOWLEDGE_BASES_FALLBACK)
+  const {t, isEn} = useYaoguangPageI18n('knowledge_bases', KNOWLEDGE_BASES_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -186,7 +192,7 @@ export const KnowledgeBasesPage = () => {
   const [scopeFilter, setScopeFilter] = useState<KbScope | undefined>()
   const [visibilityFilter, setVisibilityFilter] = useState<KbVisibility | undefined>()
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [open, setOpen] = useState(false)
   const [aclTarget, setAclTarget] = useState<WorkspaceKnowledgeBase | null>(null)
   const [form] = Form.useForm<CreateKbForm>()
@@ -332,46 +338,63 @@ export const KnowledgeBasesPage = () => {
           onSearch: applyFilter,
           onReset: resetFilter,
           loading: bases.isFetching,
-          items: [
-            <Input
-              key="name"
-              allowClear
-              placeholder={t('searchNamePlaceholder')}
-              aria-label={t('searchNamePlaceholder')}
-              value={draftSearch}
-              onChange={(e) => {
-                const v = e.target.value
-                setDraftSearch(v)
-                if (!v) {
-                  setSearch('')
-                  setPageNo(1)
-                }
-              }}
-            />,
-            <Select
-              key="kbScope"
-              allowClear
-              placeholder={t('searchScopePlaceholder')}
-              style={{width: '100%'}}
-              value={scopeFilter}
-              onChange={(v) => {
-                setScopeFilter(v)
-                setPageNo(1)
-              }}
-              options={[...scopeFilterOptions]}
-            />,
-            <Select
-              key="visibility"
-              allowClear
-              placeholder={t('searchVisibilityPlaceholder')}
-              style={{width: '100%'}}
-              value={visibilityFilter}
-              onChange={(v) => {
-                setVisibilityFilter(v)
-                setPageNo(1)
-              }}
-              options={[...visibilityOptions]}
-            />,
+          fields: [
+            {
+              key: 'name',
+              label: t('colName'),
+              control: (
+                <Input
+                  allowClear
+                  placeholder={isEn ? 'Enter' : '请输入'}
+                  aria-label={t('searchNamePlaceholder')}
+                  value={draftSearch}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setDraftSearch(v)
+                    if (!v) {
+                      setSearch('')
+                      setPageNo(1)
+                    }
+                  }}
+                />
+              ),
+            },
+            {
+              key: 'kbScope',
+              label: t('searchScopePlaceholder'),
+              control: (
+                <Select
+                  allowClear
+                  placeholder={isEn ? 'Select' : '请选择'}
+                  aria-label={t('searchScopePlaceholder')}
+                  style={{width: '100%'}}
+                  value={scopeFilter}
+                  onChange={(v) => {
+                    setScopeFilter(v)
+                    setPageNo(1)
+                  }}
+                  options={[...scopeFilterOptions]}
+                />
+              ),
+            },
+            {
+              key: 'visibility',
+              label: t('colVisibility'),
+              control: (
+                <Select
+                  allowClear
+                  placeholder={isEn ? 'Select' : '请选择'}
+                  aria-label={t('searchVisibilityPlaceholder')}
+                  style={{width: '100%'}}
+                  value={visibilityFilter}
+                  onChange={(v) => {
+                    setVisibilityFilter(v)
+                    setPageNo(1)
+                  }}
+                  options={[...visibilityOptions]}
+                />
+              ),
+            },
           ],
         }}
         actions={(
@@ -402,7 +425,7 @@ export const KnowledgeBasesPage = () => {
           pageSize,
           total: filteredItems.length,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: onPageChange,
         }}
         table={(

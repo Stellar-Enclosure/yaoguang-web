@@ -1,6 +1,12 @@
 import {PlusOutlined, ReloadOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {WorkspaceList, WorkspaceTable, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
+  WorkspaceList,
+  WorkspaceTable,
+  useEmbeddedWorkbench,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Tag, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {workspaceApi, type WorkspaceCategory} from '../../api/workspace'
@@ -103,14 +109,14 @@ const buildCategoryTree = (items: readonly WorkspaceCategory[]): CategoryTreeNod
 }
 
 export const CategoriesPage = () => {
-  const {t} = useYaoguangPageI18n('categories', CATEGORIES_FALLBACK)
+  const {t, isEn} = useYaoguangPageI18n('categories', CATEGORIES_FALLBACK)
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKeyword, setDraftKeyword] = useState('')
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ACTIVE' | 'DISABLED' | undefined>()
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<WorkspaceCategory | null>(null)
   const [defaultParentId, setDefaultParentId] = useState<string | null>(null)
@@ -220,32 +226,44 @@ export const CategoriesPage = () => {
           onSearch: applyFilter,
           onReset: resetFilter,
           loading: categoriesQuery.isFetching,
-          items: [
-            <Input
-              key="keyword"
-              allowClear
-              placeholder={t('searchPlaceholder')}
-              value={draftKeyword}
-              onChange={(e) => {
-                setDraftKeyword(e.target.value)
-                if (!e.target.value) {
-                  setKeyword('')
-                  setPageNo(1)
-                }
-              }}
-            />,
-            <Select
-              key="status"
-              allowClear
-              placeholder={t('statusPlaceholder')}
-              style={{width: '100%'}}
-              value={statusFilter}
-              onChange={(v) => {
-                setStatusFilter(v)
-                setPageNo(1)
-              }}
-              options={[...statusOptions]}
-            />,
+          fields: [
+            {
+              key: 'keyword',
+              label: isEn ? 'Keyword' : '关键词',
+              control: (
+                <Input
+                  allowClear
+                  placeholder={t('searchPlaceholder')}
+                  aria-label={isEn ? 'Keyword' : '关键词'}
+                  value={draftKeyword}
+                  onChange={(e) => {
+                    setDraftKeyword(e.target.value)
+                    if (!e.target.value) {
+                      setKeyword('')
+                      setPageNo(1)
+                    }
+                  }}
+                />
+              ),
+            },
+            {
+              key: 'status',
+              label: t('colStatus'),
+              control: (
+                <Select
+                  allowClear
+                  placeholder={isEn ? 'Select' : '请选择'}
+                  aria-label={t('colStatus')}
+                  style={{width: '100%'}}
+                  value={statusFilter}
+                  onChange={(v) => {
+                    setStatusFilter(v)
+                    setPageNo(1)
+                  }}
+                  options={[...statusOptions]}
+                />
+              ),
+            },
           ],
         }}
         actions={(
@@ -270,7 +288,7 @@ export const CategoriesPage = () => {
           pageSize,
           total: filteredTree.length,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: (p, s) => {
             if (s !== pageSize) {
               setPageSize(s)

@@ -1,3 +1,7 @@
+import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useWritableFields} from '../../permissions/FieldCatalog'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Alert, Button, Descriptions, Select, Space, Table} from 'antd'
@@ -56,7 +60,7 @@ const KNOWLEDGE_JOBS_FALLBACK = {
 } as const
 
 export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
-  const {t} = useYaoguangPageI18n('knowledge_jobs', KNOWLEDGE_JOBS_FALLBACK)
+  const {t, isEn} = useYaoguangPageI18n('knowledge_jobs', KNOWLEDGE_JOBS_FALLBACK)
   const queryClient = useQueryClient()
   const retryFields = useWritableFields('KnowledgeRetryCommandDTO')
   const canRetry = useCapability('yaoguang.button.KnowledgeJobsPanel.canRetry') && retryFields
@@ -91,15 +95,21 @@ export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
   return (
     <Space orientation="vertical" size="middle" style={{width: '100%'}}>
       <Space wrap>
-        <Select
-          allowClear
-          aria-label={t('statusFilterAria')}
-          placeholder={t('allStatuses')}
-          value={status}
-          style={{minWidth: 180}}
-          onChange={setStatus}
-          options={knowledgeJobStatusValues.map((value) => ({value, label: value}))}
-        />
+        <span style={{display: 'inline-flex', alignItems: 'center', gap: 4}}>
+          <label htmlFor="knowledge-jobs-status-filter" style={{whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 500, color: '#334155'}}>
+            {t('colStatus')}{isEn ? ':' : '：'}
+          </label>
+          <Select
+            id="knowledge-jobs-status-filter"
+            allowClear
+            aria-label={t('statusFilterAria')}
+            placeholder={t('allStatuses')}
+            value={status}
+            style={{minWidth: 160}}
+            onChange={setStatus}
+            options={knowledgeJobStatusValues.map((value) => ({value, label: value}))}
+          />
+        </span>
         <Button aria-label={t('refreshJobs')} loading={jobs.isFetching} onClick={() => void jobs.refetch()}>
           {t('refreshJobs')}
         </Button>
@@ -115,7 +125,12 @@ export const KnowledgeJobsPanel = ({ kbId }: { kbId: string }) => {
       <Table<KnowledgeJob>
         rowKey="id"
         dataSource={rows}
-        pagination={{total: jobs.data?.total ?? 0, pageSize: 20}}
+        pagination={{
+          total: jobs.data?.total ?? 0,
+          defaultPageSize: DEFAULT_WORKSPACE_PAGE_SIZE,
+          showSizeChanger: true,
+          pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
+        }}
         onRow={(record) => ({onClick: () => setSelectedJobId(record.id)})}
         columns={[
           {title: t('colJobId'), dataIndex: 'id'},

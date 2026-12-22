@@ -51,7 +51,7 @@ const findResource = (key: string): ResourceEntry => {
 const routeMeta = [
   {
     id: 'yaoguang.page.dashboard',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.dashboard',
     pattern: '/workbench',
     title: '知识库总览报表',
     titleEn: 'Knowledge Overview',
@@ -77,7 +77,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.categories',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.categories',
     pattern: '/categories',
     title: '知识分类字典',
     titleEn: 'Categories',
@@ -90,7 +90,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.wiki',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.wiki',
     pattern: '/wiki',
     title: '企业 Wiki',
     titleEn: 'Enterprise Wiki',
@@ -103,7 +103,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.graph',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.graph',
     pattern: '/graph',
     title: '知识图谱',
     titleEn: 'Knowledge Graph',
@@ -116,7 +116,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.assistant',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.assistant',
     pattern: '/assistant',
     title: '知识问答助手',
     titleEn: 'Knowledge Assistant',
@@ -129,7 +129,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.retrieval',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.retrieval',
     pattern: '/retrieval',
     title: '召回与权限测试',
     titleEn: 'Retrieval Lab',
@@ -142,7 +142,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.jobs',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.jobs',
     pattern: '/jobs',
     title: '索引任务监控',
     titleEn: 'Indexing Jobs',
@@ -155,7 +155,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.datasources',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.datasources',
     pattern: '/datasources',
     title: '数据源',
     titleEn: 'Datasources',
@@ -168,7 +168,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.catalog',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.catalog',
     pattern: '/catalog',
     title: '数据目录',
     titleEn: 'Data Catalog',
@@ -181,7 +181,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.datasets',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.datasets',
     pattern: '/datasets',
     title: '数据集',
     titleEn: 'Datasets',
@@ -194,7 +194,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.metrics',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.metrics',
     pattern: '/metrics',
     title: '指标库',
     titleEn: 'Metric Library',
@@ -207,7 +207,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.terms',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.terms',
     pattern: '/terms',
     title: '业务术语',
     titleEn: 'Business Glossary',
@@ -220,7 +220,7 @@ const routeMeta = [
   },
   {
     id: 'yaoguang.page.ask',
-    key: 'yaoguang.page.knowledge',
+    key: 'yaoguang.page.ask',
     pattern: '/ask',
     title: '问数助手',
     titleEn: 'Ask Data',
@@ -232,8 +232,8 @@ const routeMeta = [
     queryKeys: [] as readonly string[],
   },
   {
-    id: 'yaoguang.page.ask-eval',
-    key: 'yaoguang.page.knowledge',
+    id: 'yaoguang.page.ask.eval',
+    key: 'yaoguang.page.ask.eval',
     pattern: '/ask-eval',
     title: '问数评测',
     titleEn: 'Ask Evaluation',
@@ -245,8 +245,8 @@ const routeMeta = [
     queryKeys: [] as readonly string[],
   },
   {
-    id: 'yaoguang.page.ask-audit',
-    key: 'yaoguang.page.knowledge',
+    id: 'yaoguang.page.ask.audit',
+    key: 'yaoguang.page.ask.audit',
     pattern: '/ask-audit',
     title: '查询审计',
     titleEn: 'Query Audit',
@@ -308,7 +308,7 @@ export const yaoguangWorkbenchRoutes: readonly YaoguangWorkbenchRouteDescriptor[
 
 export const yaoguangAssistantRoute: YaoguangWorkbenchRouteDescriptor = {
   id: 'yaoguang.assistant.knowledge',
-  resourceKey: 'yaoguang.page.knowledge',
+  resourceKey: 'yaoguang.page.assistant',
   pattern: '/assistant/knowledge',
   title: '知识问答助手',
   titleEn: 'Knowledge Assistant',
@@ -318,7 +318,7 @@ export const yaoguangAssistantRoute: YaoguangWorkbenchRouteDescriptor = {
   navVisible: false,
   identityParams: [],
   queryKeys: ['kbId'],
-  requirement: yaoguangWorkbenchRoutes[0]!.requirement,
+  requirement: yaoguangWorkbenchRoutes.find(route => route.id === 'yaoguang.page.assistant')!.requirement,
 }
 
 export const canAccessYaoguangRoute = (

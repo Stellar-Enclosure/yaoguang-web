@@ -15,7 +15,6 @@ import {
 import {
   ensureTianquanAccessToken,
   TIANQUAN_SESSION_ISSUER,
-  TIANQUAN_YAOGUANG_PERMS,
 } from './tianquanSession'
 
 export const gatewayAuth = workspaceAuth.yaoguang
@@ -68,6 +67,24 @@ async function loadTianquanSessionAuthorization(
   const canEnterYaoguang = Boolean(me.superAdmin) || (me.subscribedApps ?? []).includes('yaoguang')
   if (!canEnterYaoguang) return null
   const tenantId = String(me.tenantId)
+  const scopeResponse = await fetch('/tianquan/api/v1/tianquan/me/data-scope?appCode=yaoguang', {
+    headers: {Authorization: `Bearer ${token}`, Accept: 'application/json'},
+    signal,
+  })
+  if (!scopeResponse.ok) throw new Error('当前应用权限不可用')
+  const permissionView = (await scopeResponse.json()) as {
+    success?: boolean
+    data?: {tenantId?: number | string; username?: string; pageCodes?: string[]; actionCodes?: string[]}
+  }
+  const grant = permissionView.data
+  if (!permissionView.success || !grant || String(grant.tenantId) !== tenantId
+      || grant.username !== me.username || !Array.isArray(grant.pageCodes) || !Array.isArray(grant.actionCodes)) {
+    throw new Error('当前应用权限与登录身份不匹配')
+  }
+  const permissionCodes = [...new Set([
+    ...grant.pageCodes.filter(code => typeof code === 'string' && code.startsWith('yaoguang.page.')),
+    ...grant.actionCodes.filter(code => typeof code === 'string' && code.startsWith('yaoguang:')),
+  ])]
   const subject = (me.username || me.realName || (me.userId ? `user-${me.userId}` : 'user')).trim().slice(0, 256) || 'user'
   const expiresAt = Date.now() + 8 * 3600 * 1000
   const scope = runtimePermissionScope(import.meta.env.VITE_PERMISSION_NAMESPACE, import.meta.env.VITE_PERMISSION_ENVIRONMENT)
@@ -94,7 +111,7 @@ async function loadTianquanSessionAuthorization(
     authVersion: '1',
     policyVersion: '1',
     activeRoleContext: {applicationCode: 'yaoguang', rootRoleIds: ['1'], effectiveRoleIds: ['1']},
-    permissionCodes: [...TIANQUAN_YAOGUANG_PERMS],
+    permissionCodes,
     snapshotExpiresAt: new Date(expiresAt).toISOString(),
   }
   return {

@@ -15,6 +15,7 @@ const Probe = () => {
     <div>
       <p data-testid="user">{auth.authorization?.user.id ?? 'none'}</p>
       <p data-testid="issuer">{auth.authorization?.snapshot.issuer ?? 'none'}</p>
+      <p data-testid="grants">{auth.authorization?.snapshot.permissionCodes.join(',')}</p>
     </div>
   )
 }
@@ -93,6 +94,10 @@ describe('Yaoguang Tianquan session bridge', () => {
           },
         })
       }
+      if (url === '/tianquan/api/v1/tianquan/me/data-scope?appCode=yaoguang') {
+        return Response.json({success: true, data: {tenantId: 1, username: 'stellar-tester',
+          pageCodes: ['yaoguang.page.knowledge'], actionCodes: []}})
+      }
       if (url === '/yaoguang/api/v1/yuheng/admin/knowledge-bases') {
         return Response.json({items: [], total: 0})
       }
@@ -116,6 +121,7 @@ describe('Yaoguang Tianquan session bridge', () => {
     })
     expect(screen.getByTestId('issuer')).toHaveTextContent(TIANQUAN_SESSION_ISSUER)
     expect(isTianquanSessionActive()).toBe(true)
+    expect(screen.getByTestId('grants')).toHaveTextContent(/^yaoguang\.page\.knowledge$/)
 
     const result = await apiRequest<{items: unknown[]; total: number}>('/api/v1/yuheng/admin/knowledge-bases')
     expect(result).toEqual({items: [], total: 0})
@@ -144,6 +150,10 @@ describe('Yaoguang Tianquan session bridge', () => {
             subscribedApps: ['yaoguang'],
           },
         })
+      }
+      if (url === '/tianquan/api/v1/tianquan/me/data-scope?appCode=yaoguang') {
+        return Response.json({success: true, data: {tenantId: 1, username: 'stellar-tester',
+          pageCodes: ['yaoguang.page.dashboard', 'yaoguang.page.knowledge'], actionCodes: []}})
       }
       if (url.includes('/api/v1/yuheng/admin/workspace/knowledge-bases')) {
         return Response.json({items: [], total: 0})

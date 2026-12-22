@@ -1,3 +1,4 @@
+import {useCapability} from '../../app/capabilities'
 import {PlusOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {
@@ -29,6 +30,7 @@ interface DatasetFormValues {
 
 export const DatasetsPage = () => {
   const {isEn} = useYaoguangLocale()
+  const canWrite = useCapability('yaoguang.button.DatasetsPage.write')
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKeyword, setDraftKeyword] = useState('')
@@ -79,6 +81,7 @@ export const DatasetsPage = () => {
   }, [items, pageNo, pageSize])
 
   const openCreate = () => {
+    if (!canWrite) return
     setEditing(null)
     form.setFieldsValue({
       code: '',
@@ -98,6 +101,7 @@ export const DatasetsPage = () => {
   }
 
   const openEdit = (row: SemanticDatasetItem) => {
+    if (!canWrite) return
     setEditing(row)
     form.setFieldsValue({
       code: row.code,
@@ -188,7 +192,7 @@ export const DatasetsPage = () => {
         }}
         actions={(
           <Space wrap>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            <Button type="primary" icon={<PlusOutlined />} disabled={!canWrite} onClick={openCreate}>
               {isEn ? 'New Dataset' : '新建数据集'}
             </Button>
           </Space>
@@ -261,7 +265,7 @@ export const DatasetsPage = () => {
                 width: 90,
                 fixed: 'right',
                 render: (_: unknown, r) => (
-                  <Button size="small" onClick={() => openEdit(r)}>
+                  <Button size="small" disabled={!canWrite} onClick={() => openEdit(r)}>
                     {isEn ? 'Edit' : '编辑'}
                   </Button>
                 ),
@@ -272,14 +276,14 @@ export const DatasetsPage = () => {
       />
 
       <Modal
-        open={modalOpen}
+        open={modalOpen && canWrite}
         onCancel={() => setModalOpen(false)}
         onOk={() => void form.submit()}
         confirmLoading={saveMutation.isPending}
         title={editing ? (isEn ? 'Edit Dataset' : '编辑语义数据集') : (isEn ? 'New Dataset' : '新建语义数据集')}
         width={640}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMutation.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (canWrite) saveMutation.mutate(v) }}>
           <Space style={{display: 'flex'}} align="start">
             <Form.Item name="code" label={isEn ? 'Code' : '数据集编码'} rules={[{required: true}]} style={{flex: 1}}>
               <Input disabled={Boolean(editing)} placeholder="ds_gw_api" />

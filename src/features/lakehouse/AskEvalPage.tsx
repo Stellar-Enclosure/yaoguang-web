@@ -1,3 +1,4 @@
+import {useCapability} from '../../app/capabilities'
 import {PlayCircleOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {
@@ -14,6 +15,7 @@ import {useYaoguangLocale} from '../../i18n/tianshuI18n'
 
 export const AskEvalPage = () => {
   const {isEn} = useYaoguangLocale()
+  const canRun = useCapability('yaoguang.button.AskEvalPage.run')
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKeyword, setDraftKeyword] = useState('')
@@ -135,8 +137,9 @@ export const AskEvalPage = () => {
             <Button
               type="primary"
               icon={<PlayCircleOutlined />}
+              disabled={!canRun}
               loading={runMutation.isPending}
-              onClick={() => runMutation.mutate()}
+              onClick={() => { if (canRun) runMutation.mutate() }}
             >
               {isEn ? 'Run Benchmark Suite' : '运行基准评测'}
             </Button>

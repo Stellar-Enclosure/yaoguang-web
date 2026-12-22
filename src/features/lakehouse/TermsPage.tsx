@@ -1,3 +1,4 @@
+import {useCapability} from '../../app/capabilities'
 import {PlusOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {
@@ -22,6 +23,7 @@ interface TermFormValues {
 
 export const TermsPage = () => {
   const {isEn} = useYaoguangLocale()
+  const canWrite = useCapability('yaoguang.button.TermsPage.write')
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKeyword, setDraftKeyword] = useState('')
@@ -64,12 +66,14 @@ export const TermsPage = () => {
   })
 
   const openCreate = () => {
+    if (!canWrite) return
     setEditing(null)
     form.setFieldsValue({term: '', synonymsCsv: '', domainName: '网关调用域', mappedTarget: '', definition: ''})
     setModalOpen(true)
   }
 
   const openEdit = (row: BusinessTermItem) => {
+    if (!canWrite) return
     setEditing(row)
     form.setFieldsValue({
       term: row.term,
@@ -153,7 +157,7 @@ export const TermsPage = () => {
         }}
         actions={(
           <Space wrap>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            <Button type="primary" icon={<PlusOutlined />} disabled={!canWrite} onClick={openCreate}>
               {isEn ? 'New Term' : '新建术语'}
             </Button>
           </Space>
@@ -205,14 +209,15 @@ export const TermsPage = () => {
                 fixed: 'right',
                 render: (_: unknown, r) => (
                   <Space size={4}>
-                    <Button size="small" onClick={() => openEdit(r)}>
+                    <Button size="small" disabled={!canWrite} onClick={() => openEdit(r)}>
                       {isEn ? 'Edit' : '编辑'}
                     </Button>
                     <Popconfirm
                       title={isEn ? 'Delete this term?' : '确认删除该术语？'}
-                      onConfirm={() => deleteMutation.mutate(r.id)}
+                      disabled={!canWrite}
+                      onConfirm={() => { if (canWrite) deleteMutation.mutate(r.id) }}
                     >
-                      <Button size="small" danger>
+                      <Button size="small" danger disabled={!canWrite}>
                         {isEn ? 'Delete' : '删除'}
                       </Button>
                     </Popconfirm>
@@ -225,13 +230,13 @@ export const TermsPage = () => {
       />
 
       <Modal
-        open={modalOpen}
+        open={modalOpen && canWrite}
         onCancel={() => setModalOpen(false)}
         onOk={() => void form.submit()}
         confirmLoading={saveMutation.isPending}
         title={editing ? (isEn ? 'Edit Term' : '编辑业务术语') : (isEn ? 'New Term' : '新建业务术语')}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMutation.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (canWrite) saveMutation.mutate(v) }}>
           <Form.Item name="term" label={isEn ? 'Standard Term' : '标准术语名称'} rules={[{required: true}]}>
             <Input />
           </Form.Item>

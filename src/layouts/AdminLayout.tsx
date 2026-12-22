@@ -117,7 +117,7 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
       activePathPrefixes: ['/workbench', '/dashboard'],
       icon: <DashboardOutlined />,
       label: t('navDashboard'),
-      capability: 'yaoguang.menu.knowledge',
+      capability: 'yaoguang.page.dashboard',
     },
     {
       key: 'knowledge',
@@ -125,10 +125,10 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
       label: t('navGroupKnowledge'),
       capability: 'yaoguang.menu.group1',
       children: [
-        {key: '/knowledge', path: '/knowledge', activePathPrefixes: ['/knowledge'], icon: <BookOutlined />, label: t('navKnowledge'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/categories', path: '/categories', activePathPrefixes: ['/categories'], icon: <TagsOutlined />, label: t('navCategories'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/wiki', path: '/wiki', activePathPrefixes: ['/wiki'], icon: <FileTextOutlined />, label: t('navWiki'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/graph', path: '/graph', activePathPrefixes: ['/graph'], icon: <DeploymentUnitOutlined />, label: t('navGraph'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/knowledge', path: '/knowledge', activePathPrefixes: ['/knowledge'], icon: <BookOutlined />, label: t('navKnowledge'), capability: 'yaoguang.page.knowledge'},
+        {key: '/categories', path: '/categories', activePathPrefixes: ['/categories'], icon: <TagsOutlined />, label: t('navCategories'), capability: 'yaoguang.page.categories'},
+        {key: '/wiki', path: '/wiki', activePathPrefixes: ['/wiki'], icon: <FileTextOutlined />, label: t('navWiki'), capability: 'yaoguang.page.wiki'},
+        {key: '/graph', path: '/graph', activePathPrefixes: ['/graph'], icon: <DeploymentUnitOutlined />, label: t('navGraph'), capability: 'yaoguang.page.graph'},
       ],
     },
     {
@@ -137,8 +137,8 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
       label: t('navGroupRetrieval'),
       capability: 'yaoguang.menu.group1',
       children: [
-        {key: '/assistant', path: '/assistant', activePathPrefixes: ['/assistant'], icon: <MessageOutlined />, label: t('navAssistant'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/retrieval', path: '/retrieval', activePathPrefixes: ['/retrieval'], icon: <ExperimentOutlined />, label: t('navRetrieval'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/assistant', path: '/assistant', activePathPrefixes: ['/assistant'], icon: <MessageOutlined />, label: t('navAssistant'), capability: 'yaoguang.page.assistant'},
+        {key: '/retrieval', path: '/retrieval', activePathPrefixes: ['/retrieval'], icon: <ExperimentOutlined />, label: t('navRetrieval'), capability: 'yaoguang.page.retrieval'},
       ],
     },
     {
@@ -147,7 +147,7 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
       label: t('navGroupOps'),
       capability: 'yaoguang.menu.group1',
       children: [
-        {key: '/jobs', path: '/jobs', activePathPrefixes: ['/jobs'], icon: <DashboardOutlined />, label: t('navJobs'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/jobs', path: '/jobs', activePathPrefixes: ['/jobs'], icon: <DashboardOutlined />, label: t('navJobs'), capability: 'yaoguang.page.jobs'},
       ],
     },
     {
@@ -156,8 +156,8 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
       label: t('navGroupDataAssets'),
       capability: 'yaoguang.menu.group1',
       children: [
-        {key: '/datasources', path: '/datasources', activePathPrefixes: ['/datasources'], icon: <DatabaseOutlined />, label: t('navDatasources'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/catalog', path: '/catalog', activePathPrefixes: ['/catalog'], icon: <BookOutlined />, label: t('navCatalog'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/datasources', path: '/datasources', activePathPrefixes: ['/datasources'], icon: <DatabaseOutlined />, label: t('navDatasources'), capability: 'yaoguang.page.datasources'},
+        {key: '/catalog', path: '/catalog', activePathPrefixes: ['/catalog'], icon: <BookOutlined />, label: t('navCatalog'), capability: 'yaoguang.page.catalog'},
       ],
     },
     {
@@ -166,9 +166,9 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
       label: t('navGroupSemantic'),
       capability: 'yaoguang.menu.group1',
       children: [
-        {key: '/datasets', path: '/datasets', activePathPrefixes: ['/datasets'], icon: <DatabaseOutlined />, label: t('navDatasets'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/metrics', path: '/metrics', activePathPrefixes: ['/metrics'], icon: <BarChartOutlined />, label: t('navMetrics'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/terms', path: '/terms', activePathPrefixes: ['/terms'], icon: <TagsOutlined />, label: t('navTerms'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/datasets', path: '/datasets', activePathPrefixes: ['/datasets'], icon: <DatabaseOutlined />, label: t('navDatasets'), capability: 'yaoguang.page.datasets'},
+        {key: '/metrics', path: '/metrics', activePathPrefixes: ['/metrics'], icon: <BarChartOutlined />, label: t('navMetrics'), capability: 'yaoguang.page.metrics'},
+        {key: '/terms', path: '/terms', activePathPrefixes: ['/terms'], icon: <TagsOutlined />, label: t('navTerms'), capability: 'yaoguang.page.terms'},
       ],
     },
     {
@@ -177,9 +177,9 @@ export const AdminLayout = ({children, workbenchEmbedded = false}: PropsWithChil
       label: t('navGroupAskData'),
       capability: 'yaoguang.menu.group1',
       children: [
-        {key: '/ask', path: '/ask', activePathPrefixes: ['/ask'], icon: <MessageOutlined />, label: t('navAsk'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/ask-eval', path: '/ask-eval', activePathPrefixes: ['/ask-eval'], icon: <ExperimentOutlined />, label: t('navAskEval'), capability: 'yaoguang.menu.knowledge'},
-        {key: '/ask-audit', path: '/ask-audit', activePathPrefixes: ['/ask-audit'], icon: <AuditOutlined />, label: t('navAskAudit'), capability: 'yaoguang.menu.knowledge'},
+        {key: '/ask', path: '/ask', activePathPrefixes: ['/ask'], icon: <MessageOutlined />, label: t('navAsk'), capability: 'yaoguang.page.ask'},
+        {key: '/ask-eval', path: '/ask-eval', activePathPrefixes: ['/ask-eval'], icon: <ExperimentOutlined />, label: t('navAskEval'), capability: 'yaoguang.page.ask.eval'},
+        {key: '/ask-audit', path: '/ask-audit', activePathPrefixes: ['/ask-audit'], icon: <AuditOutlined />, label: t('navAskAudit'), capability: 'yaoguang.page.ask.audit'},
       ],
     },
   ], [t])

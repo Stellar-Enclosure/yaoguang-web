@@ -1,3 +1,4 @@
+import {useCapability} from '../../app/capabilities'
 import {EyeOutlined, SyncOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {
@@ -35,6 +36,9 @@ const SENSITIVITY_COLOR: Record<string, string> = {
 
 export const DataCatalogPage = () => {
   const {isEn} = useYaoguangLocale()
+  const canSync = useCapability('yaoguang.button.DataCatalogPage.sync')
+  const canWrite = useCapability('yaoguang.button.DataCatalogPage.write')
+  const canSample = useCapability('yaoguang.button.DataCatalogPage.sample')
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKeyword, setDraftKeyword] = useState('')
@@ -61,7 +65,7 @@ export const DataCatalogPage = () => {
   const previewQuery = useQuery({
     queryKey: ['lakehouse', 'catalog-preview', selectedTableId],
     queryFn: () => lakehouseApi.previewCatalogTable(selectedTableId!),
-    enabled: Boolean(selectedTableId),
+    enabled: Boolean(selectedTableId) && canSample,
   })
 
   const syncMutation = useMutation({
@@ -183,8 +187,9 @@ export const DataCatalogPage = () => {
             <Button
               type="primary"
               icon={<SyncOutlined />}
+              disabled={!canSync}
               loading={syncMutation.isPending}
-              onClick={() => syncMutation.mutate()}
+              onClick={() => { if (canSync) syncMutation.mutate() }}
             >
               {isEn ? 'Sync Metadata' : '同步湖仓元数据'}
             </Button>
@@ -285,7 +290,9 @@ export const DataCatalogPage = () => {
         extra={detailQuery.data && (
           <Button
             size="small"
+            disabled={!canWrite}
             onClick={() => {
+              if (!canWrite) return
               form.setFieldsValue({
                 description: detailQuery.data!.description,
                 sensitivityLevel: detailQuery.data!.sensitivityLevel,
@@ -347,7 +354,9 @@ export const DataCatalogPage = () => {
               {
                 key: 'preview',
                 label: isEn ? 'Governed Sample (Top 20)' : '受控数据预览（前20行）',
-                children: previewQuery.isError ? (
+                children: !canSample ? (
+                  <Alert type="warning" showIcon title={isEn ? 'Sample permission required' : '缺少受控样例数据权限'} />
+                ) : previewQuery.isError ? (
                   <Alert type="warning" showIcon title={isEn ? 'Preview unavailable' : '当前表暂不支持直接采样预览'} />
                 ) : (
                   <Table
@@ -371,7 +380,7 @@ export const DataCatalogPage = () => {
       </Drawer>
 
       <Modal
-        open={editModalOpen}
+        open={editModalOpen && canWrite}
         onCancel={() => setEditModalOpen(false)}
         onOk={() => void form.submit()}
         confirmLoading={updateMutation.isPending}
@@ -380,7 +389,7 @@ export const DataCatalogPage = () => {
         <Form
           form={form}
           layout="vertical"
-          onFinish={(values) => updateMutation.mutate(values)}
+          onFinish={(values) => { if (canWrite) updateMutation.mutate(values) }}
         >
           <Form.Item name="sensitivityLevel" label={isEn ? 'Sensitivity Level' : '敏感分级'} rules={[{required: true}]}>
             <Select

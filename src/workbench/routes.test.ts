@@ -117,6 +117,16 @@ describe('yaoguangWorkbenchRoutes', () => {
     }
   })
 
+  it('uses the canonical online page codes and does not expose unrelated pages for a limited grant', () => {
+    const checker = makeChecker(['yaoguang.page.ask.eval'])
+    const pages = buildYaoguangCatalogPages(checker)
+    expect(pages.map(({pageId, pattern}) => [pageId, pattern])).toEqual([
+      ['yaoguang.page.ask.eval', '/ask-eval'],
+    ])
+    expect(canAccessYaoguangRoute(checker, matchYaoguangRoute('/ask-audit')!.route)).toBe(false)
+    expect(canAccessYaoguangRoute(checker, matchYaoguangRoute('/knowledge')!.route)).toBe(false)
+  })
+
   it('matches parameterized kbId and wiki pageId cleanly', () => {
     const kb = matchYaoguangRoute('/knowledge/71001')
     expect(kb?.route.pattern).toBe('/knowledge/:kbId')

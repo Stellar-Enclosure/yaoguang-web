@@ -3,6 +3,12 @@ import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/reac
 import {MemoryRouter} from 'react-router-dom'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+const authState = vi.hoisted(() => ({codes: ['yuheng:knowledge:read', 'yuheng:knowledge:write']}))
+vi.mock('../../auth/AuthContext', async () => {
+  const {authorizationFixture} = await import('../../test/permissionFixtures')
+  return {useAuth: () => ({authorization: authorizationFixture('yaoguang', authState.codes)})}
+})
+
 const mockApi = vi.hoisted(() => ({
   listDatasources: vi.fn(),
   probeDatasources: vi.fn(),
@@ -39,6 +45,7 @@ const renderWithProviders = (ui: React.ReactNode) => {
 
 describe('Yaoguang Lakehouse & Intelligent Ask-Data Pages', () => {
   beforeEach(() => {
+    authState.codes = ['yuheng:knowledge:read', 'yuheng:knowledge:write']
     vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => ({
       matches: false,
       media: '',
@@ -54,6 +61,16 @@ describe('Yaoguang Lakehouse & Intelligent Ask-Data Pages', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it('requires the registered probe action even when the datasource page is granted', async () => {
+    authState.codes = ['yaoguang.page.datasources', 'yaoguang:dw:catalog:sync']
+    mockApi.listDatasources.mockResolvedValue({items: [], total: 0})
+    renderWithProviders(<DatasourcesPage />)
+    const probe = (await screen.findByText('连通性探测')).closest('button')!
+    expect(probe).toBeDisabled()
+    fireEvent.click(probe)
+    expect(mockApi.probeDatasources).not.toHaveBeenCalled()
   })
 
   it('renders DatasourcesPage and runs live connectivity probe', async () => {

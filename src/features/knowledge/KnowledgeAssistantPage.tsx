@@ -38,7 +38,7 @@ const KNOWLEDGE_ASSISTANT_FALLBACK = {
     panelTitle: '授权知识问答助手',
   },
   'en-US': {
-    noAccessAlert: 'No permission to access Knowledge Assistant (missing yuheng:knowledge:read)',
+    noAccessAlert: 'No permission to access Knowledge Assistant (missing yaoguang.page.assistant)',
     sessionsTitle: 'Sessions',
     newSession: 'New Session',
     sessionLabel: 'Session {index}',
@@ -64,7 +64,7 @@ export const KnowledgeAssistantPage = () => {
   const {embedded, requestNavigation} = useEmbeddedWorkbench()
   const navigate = useNavigate()
   const auth = useAuth()
-  const canRead = useCapability('yaoguang.page.knowledge')
+  const canRead = useCapability('yaoguang.page.assistant')
   const authorized = Boolean(canRead && auth.authorization)
 
   const bases = useQuery({

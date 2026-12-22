@@ -6,12 +6,6 @@ export const TIANQUAN_SESSION_HINT_KEY = 'stellar.tianquan.session_active'
 const CSRF_HEADER = 'X-Tianquan-Requested-By'
 const CSRF_HEADER_VALUE = 'stellar-web'
 
-export const TIANQUAN_YAOGUANG_PERMS = [
-  'yuheng:knowledge:read',
-  'yuheng:knowledge:write',
-  'yuheng:knowledge:admin',
-] as const
-
 export interface StellarTianquanAuthBridge {
   readonly getAccessToken: () => string | null
   readonly ensureFreshAccessToken: (signal?: AbortSignal) => Promise<string | null>

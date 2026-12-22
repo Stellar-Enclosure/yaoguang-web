@@ -1,3 +1,4 @@
+import {useCapability} from '../../app/capabilities'
 import {EyeOutlined} from '@ant-design/icons'
 import {useQuery} from '@tanstack/react-query'
 import {
@@ -7,7 +8,7 @@ import {
   WorkspaceTable,
   useEmbeddedWorkbench,
 } from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Button, Descriptions, Drawer, Input, Select, Tag, Typography} from 'antd'
+import {Button, Descriptions, Drawer, Input, Result, Select, Tag, Typography} from 'antd'
 import {useState} from 'react'
 import {lakehouseApi, type AskAuditRecordItem} from '../../api/lakehouse'
 import {useYaoguangLocale} from '../../i18n/tianshuI18n'
@@ -21,6 +22,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 export const AskAuditPage = () => {
   const {isEn} = useYaoguangLocale()
+  const canRead = useCapability('yaoguang.button.AskAuditPage.read')
   const {embedded} = useEmbeddedWorkbench()
   const [draftKeyword, setDraftKeyword] = useState('')
   const [keyword, setKeyword] = useState('')
@@ -32,7 +34,10 @@ export const AskAuditPage = () => {
   const auditQuery = useQuery({
     queryKey: ['lakehouse', 'ask-audit', status, keyword, pageNo, pageSize],
     queryFn: () => lakehouseApi.listAuditRecords({status, keyword, page: pageNo, pageSize}),
+    enabled: canRead,
   })
+
+  if (!canRead) return <Result status="403" title="403" subTitle={isEn ? 'Audit read permission required' : '缺少查询审计操作权限'} />
 
   return (
     <div style={{flex: '1 1 0%', display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0}}>

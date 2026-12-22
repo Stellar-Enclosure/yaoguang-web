@@ -1,3 +1,4 @@
+import {useCapability} from '../../app/capabilities'
 import {ThunderboltOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {
@@ -14,6 +15,7 @@ import {useYaoguangLocale} from '../../i18n/tianshuI18n'
 
 export const DatasourcesPage = () => {
   const {isEn} = useYaoguangLocale()
+  const canProbe = useCapability('yaoguang.button.DatasourcesPage.probe')
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKeyword, setDraftKeyword] = useState('')
@@ -135,8 +137,9 @@ export const DatasourcesPage = () => {
             <Button
               type="primary"
               icon={<ThunderboltOutlined />}
+              disabled={!canProbe}
               loading={probeMutation.isPending}
-              onClick={() => probeMutation.mutate()}
+              onClick={() => { if (canProbe) probeMutation.mutate() }}
             >
               {isEn ? 'Probe All Connections' : '连通性探测'}
             </Button>

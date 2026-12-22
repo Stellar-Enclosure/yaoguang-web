@@ -1,3 +1,6 @@
+import {useCapability} from '../../app/capabilities'
+import {useAuth} from '../../auth/AuthContext'
+import {isTianquanSessionSnapshot} from '../../auth/tianquanSession'
 import {
   BarChartOutlined,
   CodeOutlined,
@@ -147,6 +150,9 @@ const MetricSvgChart = ({record}: {readonly record: AskRecordItem}) => {
 
 export const AskDataWorkspacePage = () => {
   const {isEn} = useYaoguangLocale()
+  const {authorization} = useAuth()
+  const canFeedback = !!authorization && !isTianquanSessionSnapshot(authorization.snapshot)
+  const canQuery = useCapability('yaoguang.button.AskDataWorkspacePage.query')
   const queryClient = useQueryClient()
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [domainFilter, setDomainFilter] = useState<string>('')
@@ -211,7 +217,7 @@ export const AskDataWorkspacePage = () => {
 
   const submitQuestion = (text?: string, selectedMetricCode?: string) => {
     const q = (text ?? questionInput).trim()
-    if (!q || askMutation.isPending) return
+    if (!canQuery || !q || askMutation.isPending) return
     askMutation.mutate({question: q, selectedMetricCode})
   }
 
@@ -289,7 +295,7 @@ export const AskDataWorkspacePage = () => {
             <Space orientation="vertical" size="middle" style={{width: '100%', paddingTop: 12}}>
               <Space wrap size={[8, 8]}>
                 {visiblePrompts.map((p) => (
-                  <Button key={p.text} size="small" onClick={() => submitQuestion(p.text)}>
+                  <Button key={p.text} size="small" disabled={!canQuery} onClick={() => submitQuestion(p.text)}>
                     {p.text}
                   </Button>
                 ))}
@@ -331,6 +337,7 @@ export const AskDataWorkspacePage = () => {
                         size="small"
                         type="primary"
                         ghost
+                        disabled={!canQuery}
                         onClick={() => submitQuestion(rec.question, opt.metricCode)}
                       >
                         {opt.metricName} ({opt.domainName})
@@ -374,7 +381,8 @@ export const AskDataWorkspacePage = () => {
                       type={rec.feedback === 'UP' ? 'primary' : 'text'}
                       icon={<LikeOutlined />}
                       aria-label={isEn ? 'Helpful' : '有帮助'}
-                      onClick={() => feedbackMutation.mutate({recordId: rec.id, feedback: 'UP'})}
+                      disabled={!canFeedback}
+                      onClick={() => { if (canFeedback) feedbackMutation.mutate({recordId: rec.id, feedback: 'UP'}) }}
                     />
                     <Button
                       size="small"
@@ -382,7 +390,8 @@ export const AskDataWorkspacePage = () => {
                       danger={rec.feedback === 'DOWN'}
                       icon={<DislikeOutlined />}
                       aria-label={isEn ? 'Not helpful' : '需改进'}
-                      onClick={() => feedbackMutation.mutate({recordId: rec.id, feedback: 'DOWN'})}
+                      disabled={!canFeedback}
+                      onClick={() => { if (canFeedback) feedbackMutation.mutate({recordId: rec.id, feedback: 'DOWN'}) }}
                     />
                   </Space>
                 </div>
@@ -424,7 +433,7 @@ export const AskDataWorkspacePage = () => {
           {records.length > 0 && (
             <Space wrap size={[6, 6]}>
               {visiblePrompts.slice(0, 4).map((p) => (
-                <Button key={p.text} size="small" type="dashed" onClick={() => submitQuestion(p.text)}>
+                <Button key={p.text} size="small" type="dashed" disabled={!canQuery} onClick={() => submitQuestion(p.text)}>
                   {p.text}
                 </Button>
               ))}
@@ -449,6 +458,7 @@ export const AskDataWorkspacePage = () => {
             <Button
               type="primary"
               icon={<SendOutlined />}
+              disabled={!canQuery}
               loading={askMutation.isPending}
               onClick={() => submitQuestion()}
             >

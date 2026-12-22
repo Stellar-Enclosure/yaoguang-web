@@ -1,3 +1,4 @@
+import {useCapability} from '../../app/capabilities'
 import {CheckCircleOutlined, ExperimentOutlined, PlusOutlined} from '@ant-design/icons'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {
@@ -41,6 +42,9 @@ interface MetricFormValues {
 
 export const MetricsPage = () => {
   const {isEn} = useYaoguangLocale()
+  const canWrite = useCapability('yaoguang.button.MetricsPage.write')
+  const canPublish = useCapability('yaoguang.button.MetricsPage.publish')
+  const canPreview = useCapability('yaoguang.button.MetricsPage.preview')
   const {embedded} = useEmbeddedWorkbench()
   const queryClient = useQueryClient()
   const [draftKeyword, setDraftKeyword] = useState('')
@@ -108,6 +112,7 @@ export const MetricsPage = () => {
   })
 
   const openCreate = () => {
+    if (!canWrite) return
     setEditing(null)
     form.setFieldsValue({
       code: '',
@@ -126,6 +131,7 @@ export const MetricsPage = () => {
   }
 
   const openEdit = (row: SemanticMetricItem) => {
+    if (!canWrite) return
     setEditing(row)
     form.setFieldsValue({
       code: row.code,
@@ -144,6 +150,7 @@ export const MetricsPage = () => {
   }
 
   const openTrial = (row: SemanticMetricItem) => {
+    if (!canPreview) return
     setTrialTarget(row)
     setTrialResult(null)
     trialMutation.mutate({id: row.id, timeRange: trialRange})
@@ -242,7 +249,7 @@ export const MetricsPage = () => {
         }}
         actions={(
           <Space wrap>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            <Button type="primary" icon={<PlusOutlined />} disabled={!canWrite} onClick={openCreate}>
               {isEn ? 'New Metric' : '新建指标'}
             </Button>
           </Space>
@@ -304,18 +311,19 @@ export const MetricsPage = () => {
                 fixed: 'right',
                 render: (_: unknown, row) => (
                   <Space size={4}>
-                    <Button size="small" icon={<ExperimentOutlined />} onClick={() => openTrial(row)}>
+                    <Button size="small" icon={<ExperimentOutlined />} disabled={!canPreview} onClick={() => openTrial(row)}>
                       {isEn ? 'Trial' : '试算'}
                     </Button>
-                    <Button size="small" onClick={() => openEdit(row)}>
+                    <Button size="small" disabled={!canWrite} onClick={() => openEdit(row)}>
                       {isEn ? 'Edit' : '编辑'}
                     </Button>
                     <Button
                       size="small"
                       type="link"
                       icon={<CheckCircleOutlined />}
+                      disabled={!canPublish}
                       loading={publishMutation.isPending}
-                      onClick={() => publishMutation.mutate(row.id)}
+                      onClick={() => { if (canPublish) publishMutation.mutate(row.id) }}
                     >
                       {isEn ? 'Publish' : '发布'}
                     </Button>
@@ -328,14 +336,14 @@ export const MetricsPage = () => {
       />
 
       <Modal
-        open={modalOpen}
+        open={modalOpen && canWrite}
         onCancel={() => setModalOpen(false)}
         onOk={() => void form.submit()}
         confirmLoading={saveMutation.isPending}
         title={editing ? (isEn ? 'Edit Metric' : '编辑语义指标') : (isEn ? 'New Metric' : '新建语义指标')}
         width={640}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMutation.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (canWrite) saveMutation.mutate(v) }}>
           <Space style={{display: 'flex'}} align="start">
             <Form.Item name="code" label={isEn ? 'Metric Code' : '指标编码'} rules={[{required: true}]} style={{flex: 1}}>
               <Input disabled={Boolean(editing)} placeholder="gw_custom_calls" />
@@ -400,7 +408,7 @@ export const MetricsPage = () => {
       </Modal>
 
       <Drawer
-        open={Boolean(trialTarget)}
+        open={Boolean(trialTarget) && canPreview}
         onClose={() => setTrialTarget(null)}
         title={trialTarget ? `${trialTarget.name} (${trialTarget.code})` : ''}
         size="large"
@@ -410,6 +418,7 @@ export const MetricsPage = () => {
               size="small"
               value={trialRange}
               onChange={(v) => {
+                if (!canPreview) return
                 setTrialRange(v)
                 trialMutation.mutate({id: trialTarget.id, timeRange: v})
               }}

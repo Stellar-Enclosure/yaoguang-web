@@ -2,6 +2,7 @@ import {
   ApartmentOutlined,
   AimOutlined,
   ArrowRightOutlined,
+  BulbOutlined,
   FileTextOutlined,
   MinusOutlined,
   PlusOutlined,
@@ -10,10 +11,10 @@ import {
 } from '@ant-design/icons'
 import {useQuery} from '@tanstack/react-query'
 import {useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, Button, Empty, Input, Select, Space, Spin, Tooltip, Typography} from 'antd'
+import {Alert, Button, Empty, Input, Select, Space, Spin, Tabs, Tag, Tooltip, Typography} from 'antd'
 import {useMemo, useState} from 'react'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
-import {wikiApi, type WikiGraphEdge, type WikiGraphNode} from '../../api/wiki'
+import {wikiApi, type EnrichedGraphNode, type WikiGraphEdge, type WikiGraphNode} from '../../api/wiki'
 import {workspaceApi} from '../../api/workspace'
 import {useYaoguangPageI18n} from '../../i18n/tianshuI18n'
 import './KnowledgeGraphPage.css'
@@ -172,6 +173,8 @@ export const KnowledgeGraphPage = () => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(pageIdParam)
   const [hoveredNodeId, setHoveredNodeId] = useState<string | undefined>()
   const [searchText, setSearchText] = useState('')
+  const [signalFilter, setSignalFilter] = useState<string>('ALL')
+  const [inspectorTab, setInspectorTab] = useState<string>('directory')
   const [zoom, setZoom] = useState(1)
 
   const kbsQuery = useQuery({
@@ -191,8 +194,45 @@ export const KnowledgeGraphPage = () => {
     retry: false,
   })
 
-  const nodes = useMemo(() => graphQuery.data?.nodes ?? [], [graphQuery.data])
-  const edges = useMemo(() => graphQuery.data?.edges ?? [], [graphQuery.data])
+  const enrichedGraphQuery = useQuery({
+    queryKey: ['wiki', effectiveKbId, 'graph-enriched'],
+    queryFn: ({signal}) => wikiApi.enrichedGraph(effectiveKbId!, 150, signal),
+    enabled: Boolean(effectiveKbId && !centerPageId),
+    retry: false,
+  })
+
+  const enrichedNodeMap = useMemo(() => {
+    const map = new Map<string, EnrichedGraphNode>()
+    for (const n of enrichedGraphQuery.data?.nodes ?? []) {
+      map.set(n.id, n)
+    }
+    return map
+  }, [enrichedGraphQuery.data])
+
+  const enrichedEdgeMap = useMemo(() => {
+    const map = new Map<string, {weight: number; primarySignal: string}>()
+    for (const e of enrichedGraphQuery.data?.edges ?? []) {
+      map.set(`${e.source}->${e.target}`, {weight: e.weight, primarySignal: e.primarySignal})
+      map.set(`${e.target}->${e.source}`, {weight: e.weight, primarySignal: e.primarySignal})
+    }
+    return map
+  }, [enrichedGraphQuery.data])
+
+  const nodes = useMemo(() => {
+    if (!centerPageId && enrichedGraphQuery.data && enrichedGraphQuery.data.nodes.length > 0) {
+      return enrichedGraphQuery.data.nodes.map((n) => ({id: n.id, title: n.title}))
+    }
+    return graphQuery.data?.nodes ?? []
+  }, [centerPageId, enrichedGraphQuery.data, graphQuery.data])
+
+  const edges = useMemo(() => {
+    if (!centerPageId && enrichedGraphQuery.data && enrichedGraphQuery.data.edges.length > 0) {
+      return enrichedGraphQuery.data.edges
+        .filter((e) => signalFilter === 'ALL' || e.primarySignal === signalFilter)
+        .map((e) => ({source: e.source, target: e.target}))
+    }
+    return graphQuery.data?.edges ?? []
+  }, [centerPageId, enrichedGraphQuery.data, graphQuery.data, signalFilter])
   const positioned = useMemo(
     () => computeGraphLayout(nodes, edges, centerPageId),
     [nodes, edges, centerPageId],
@@ -301,10 +341,24 @@ export const KnowledgeGraphPage = () => {
             allowClear
             prefix={<SearchOutlined style={{color: '#4B5B73'}} />}
             placeholder={t('searchNodePlaceholder')}
-            style={{width: 200}}
+            style={{width: 180}}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
           />
+          {!centerPageId && (enrichedGraphQuery.data?.edges.length ?? 0) > 0 && (
+            <Select
+              style={{width: 170}}
+              value={signalFilter}
+              onChange={setSignalFilter}
+              options={[
+                {value: 'ALL', label: '全部信号 (4信号)'},
+                {value: 'SOURCE_OVERLAP', label: '来源重叠 (×4.0)'},
+                {value: 'DIRECT_LINK', label: '双向链接 (×3.0)'},
+                {value: 'ADAMIC_ADAR', label: '共同邻居 (×1.5)'},
+                {value: 'TYPE_AFFINITY', label: '类型亲和 (×1.0)'},
+              ]}
+            />
+          )}
         </Space>
 
         <Space wrap size={10}>
@@ -483,13 +537,15 @@ export const KnowledgeGraphPage = () => {
                   const midY = (startY + endY) / 2 + (dx / dist) * curveOffset
                   const isHighlighted = activeFocusId === edge.source || activeFocusId === edge.target
                   const isDimmed = Boolean(activeFocusId) && !isHighlighted
+                  const edgeMeta = enrichedEdgeMap.get(`${edge.source}->${edge.target}`)
+                  const baseWidth = edgeMeta ? Math.min(4.2, 1.2 + edgeMeta.weight * 0.32) : 1.55
                   return (
                     <path
                       key={`${edge.source}->${edge.target}`}
                       d={`M ${startX} ${startY} Q ${midX} ${midY} ${endX} ${endY}`}
                       fill="none"
                       stroke={isHighlighted ? '#315ACB' : '#8FA3C0'}
-                      strokeWidth={isHighlighted ? 2.2 : 1.55}
+                      strokeWidth={isHighlighted ? Math.max(2.4, baseWidth + 0.6) : baseWidth}
                       strokeOpacity={isDimmed ? 0.18 : 0.92}
                       markerEnd={isHighlighted ? 'url(#yg-arrow-active)' : 'url(#yg-arrow)'}
                     />
@@ -505,10 +561,18 @@ export const KnowledgeGraphPage = () => {
                   const isSearchHit = matchedIds ? matchedIds.has(node.id) : true
                   const isInFocus = !neighborSet || neighborSet.has(node.id)
                   const dimmed = !isSearchHit || !isInFocus
+                  const enriched = enrichedNodeMap.get(node.id)
+                  const commColor = enriched?.communityColor
 
-                  const fill = isSelected || isCenter ? '#315ACB' : isHub ? '#E6EEFD' : '#FFFFFF'
-                  const stroke = isSelected || isCenter ? '#2447B8' : isHub ? '#315ACB' : '#7C95C9'
-                  const numFill = isSelected || isCenter ? '#FFFFFF' : isHub ? '#2447B8' : '#334155'
+                  const fill = isSelected || isCenter
+                    ? (commColor ?? '#315ACB')
+                    : commColor
+                      ? `${commColor}1E`
+                      : (isHub ? '#E6EEFD' : '#FFFFFF')
+                  const stroke = isSelected || isCenter
+                    ? (commColor ?? '#2447B8')
+                    : (commColor ?? (isHub ? '#315ACB' : '#7C95C9'))
+                  const numFill = isSelected || isCenter ? '#FFFFFF' : (commColor ?? (isHub ? '#2447B8' : '#334155'))
 
                   return (
                     <g
@@ -705,35 +769,116 @@ export const KnowledgeGraphPage = () => {
             ) : filteredDirectory.length === 0 ? (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={needle ? t('noSearchMatch') : t('emptyGraph')} />
             ) : (
-              <Space orientation="vertical" size={6} style={{width: '100%'}}>
-                {filteredDirectory.map((node) => (
-                  <div
-                    key={node.id}
-                    className={`yg-graph-dir-row ${hoveredNodeId === node.id ? 'is-active' : ''}`}
-                    onMouseEnter={() => setHoveredNodeId(node.id)}
-                    onMouseLeave={() => setHoveredNodeId(undefined)}
-                  >
-                    <Button
-                      type="link"
-                      size="small"
-                      style={{padding: 0, textAlign: 'left', flex: 1, minWidth: 0, justifyContent: 'flex-start', color: '#18253C'}}
-                      onClick={() => setSelectedNodeId(node.id)}
-                    >
-                      <span style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block', fontWeight: 500}}>
-                        {node.title}
+              <Tabs
+                size="small"
+                activeKey={inspectorTab}
+                onChange={setInspectorTab}
+                items={[
+                  {
+                    key: 'directory',
+                    label: `节点 (${filteredDirectory.length})`,
+                    children: (
+                      <Space orientation="vertical" size={6} style={{width: '100%'}}>
+                        {filteredDirectory.map((node) => {
+                          const meta = enrichedNodeMap.get(node.id)
+                          return (
+                            <div
+                              key={node.id}
+                              className={`yg-graph-dir-row ${hoveredNodeId === node.id ? 'is-active' : ''}`}
+                              onMouseEnter={() => setHoveredNodeId(node.id)}
+                              onMouseLeave={() => setHoveredNodeId(undefined)}
+                            >
+                              <Button
+                                type="link"
+                                size="small"
+                                style={{padding: 0, textAlign: 'left', flex: 1, minWidth: 0, justifyContent: 'flex-start', color: '#18253C'}}
+                                onClick={() => setSelectedNodeId(node.id)}
+                              >
+                                <span style={{display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%'}}>
+                                  {meta && <span style={{width: 8, height: 8, borderRadius: '50%', background: meta.communityColor, flexShrink: 0}} />}
+                                  <span style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500}}>
+                                    {node.title}
+                                  </span>
+                                </span>
+                              </Button>
+                              <Space size={8} style={{flexShrink: 0}}>
+                                <span style={{fontSize: 12, color: '#4B5B73', fontVariantNumeric: 'tabular-nums'}}>
+                                  {node.degree}
+                                </span>
+                                <Link to={`/knowledge/${effectiveKbId}/wiki/${node.id}`} style={{fontSize: 12, color: '#315ACB'}}>
+                                  {t('openShort')}
+                                </Link>
+                              </Space>
+                            </div>
+                          )
+                        })}
+                      </Space>
+                    ),
+                  },
+                  {
+                    key: 'communities',
+                    label: `社区 (${enrichedGraphQuery.data?.communities.length ?? 0})`,
+                    children: (
+                      <Space orientation="vertical" size={8} style={{width: '100%'}}>
+                        {(enrichedGraphQuery.data?.communities ?? []).length === 0 ? (
+                          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无社区聚类" />
+                        ) : (enrichedGraphQuery.data?.communities ?? []).map((comm) => (
+                          <div
+                            key={comm.communityId}
+                            style={{padding: 10, borderRadius: 8, background: '#FAFBFD', border: '1px solid #EEF2F7', cursor: 'pointer'}}
+                            onClick={() => setSelectedNodeId(comm.coreNodeId)}
+                          >
+                            <Space style={{width: '100%', justifyContent: 'space-between'}}>
+                              <Space size={6}>
+                                <span style={{width: 10, height: 10, borderRadius: '50%', background: comm.color, display: 'inline-block'}} />
+                                <Typography.Text strong style={{fontSize: 12}}>{comm.coreNodeTitle}</Typography.Text>
+                              </Space>
+                              <Tag color={comm.sparse ? 'orange' : 'blue'} style={{margin: 0}}>
+                                {comm.memberCount} 页 · 内聚 {comm.cohesion}
+                              </Tag>
+                            </Space>
+                          </div>
+                        ))}
+                      </Space>
+                    ),
+                  },
+                  {
+                    key: 'insights',
+                    label: (
+                      <span>
+                        <BulbOutlined /> 洞察 ({(enrichedGraphQuery.data?.surprisingLinks.length ?? 0) + (enrichedGraphQuery.data?.knowledgeGaps.length ?? 0) + (enrichedGraphQuery.data?.bridgeHubs.length ?? 0)})
                       </span>
-                    </Button>
-                    <Space size={8} style={{flexShrink: 0}}>
-                      <span style={{fontSize: 12, color: '#4B5B73', fontVariantNumeric: 'tabular-nums'}}>
-                        {node.degree}
-                      </span>
-                      <Link to={`/knowledge/${effectiveKbId}/wiki/${node.id}`} style={{fontSize: 12, color: '#315ACB'}}>
-                        {t('openShort')}
-                      </Link>
-                    </Space>
-                  </div>
-                ))}
-              </Space>
+                    ),
+                    children: (
+                      <Space orientation="vertical" size={8} style={{width: '100%'}}>
+                        {[
+                          ...(enrichedGraphQuery.data?.surprisingLinks ?? []),
+                          ...(enrichedGraphQuery.data?.bridgeHubs ?? []),
+                          ...(enrichedGraphQuery.data?.knowledgeGaps ?? []),
+                        ].map((ins, idx) => (
+                          <div
+                            key={`${ins.category}-${idx}`}
+                            style={{padding: 10, borderRadius: 8, background: '#FAFBFD', border: '1px solid #EEF2F7', cursor: 'pointer'}}
+                            onClick={() => {
+                              if (ins.nodeIds[0]) setSelectedNodeId(ins.nodeIds[0])
+                            }}
+                          >
+                            <Space wrap size={4} style={{marginBottom: 4}}>
+                              <Tag color={ins.category === 'SURPRISING_LINK' ? 'purple' : ins.category === 'BRIDGE_HUB' ? 'blue' : 'orange'} style={{margin: 0}}>
+                                {ins.category}
+                              </Tag>
+                              <Typography.Text strong style={{fontSize: 12}}>{ins.title}</Typography.Text>
+                            </Space>
+                            <Typography.Paragraph type="secondary" style={{fontSize: 12, marginBottom: 0}}>
+                              {ins.description}
+                            </Typography.Paragraph>
+                          </div>
+                        ))}
+                      </Space>
+                    ),
+                  },
+                ]}
+              />
             )}
           </div>
         </div>

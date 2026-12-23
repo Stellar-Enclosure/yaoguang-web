@@ -147,6 +147,20 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
     queryFn: ({signal}) => wikiApi.pages(kbId, {includeDraft: canWrite}, signal),
     enabled: Boolean(kbId),
   })
+  const enrichedDetail = useQuery({
+    queryKey: ['wiki', kbId, pageId, 'enriched'],
+    queryFn: ({signal}) => wikiApi.enrichedPageDetail(kbId, pageId, signal),
+    enabled: Boolean(kbId && pageId),
+    retry: false,
+  })
+  const updateMetadata = useMutation({
+    mutationFn: (meta: {pageType: string; confidenceLevel: string}) =>
+      wikiApi.updatePageMetadata(kbId, pageId, meta),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({queryKey: ['wiki', kbId, pageId, 'enriched']})
+      await queryClient.invalidateQueries({queryKey: ['wiki', kbId, 'pages-enriched']})
+    },
+  })
 
   const membership = kb.data?.myRole
   const canEdit = canWrite && draftFields && (membership === 'EDITOR' || membership === 'OWNER')
@@ -250,6 +264,12 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
         style={{flex: '1 1 480px'}}
         extra={(
           <Space wrap>
+            {enrichedDetail.data && (
+              <>
+                <Tag color="blue">{enrichedDetail.data.pageType}</Tag>
+                <Tag color={enrichedDetail.data.confidenceLevel === 'EXTRACTED' ? 'green' : 'orange'}>{enrichedDetail.data.confidenceLevel}</Tag>
+              </>
+            )}
             <Tag>{current.publicationStatus ?? 'NO_CONTENT'}</Tag>
             <Tag>{t('reviewTag', {status: current.reviewStatus ?? '—'})}</Tag>
             <Tag>{t('policyTag', {policy: current.publicationPolicySnapshot ?? '—'})}</Tag>
@@ -377,6 +397,81 @@ const WikiPageInner = ({kbId, pageId}: {readonly kbId: string; readonly pageId: 
         </Space>
       </Card>
       <Space orientation="vertical" size="middle" style={{width: 280}}>
+        {enrichedDetail.data && (
+          <Card title="语义属性与双向链接" size="small">
+            <Space orientation="vertical" size="small" style={{width: '100%'}}>
+              {canEdit && (
+                <Space wrap size={6}>
+                  <Select
+                    size="small"
+                    style={{width: 130}}
+                    value={enrichedDetail.data.pageType}
+                    loading={updateMetadata.isPending}
+                    onChange={(nextType) => updateMetadata.mutate({
+                      pageType: nextType,
+                      confidenceLevel: enrichedDetail.data!.confidenceLevel,
+                    })}
+                    options={[
+                      {value: 'RULE', label: 'RULE'},
+                      {value: 'ENTITY', label: 'ENTITY'},
+                      {value: 'TOPIC', label: 'TOPIC'},
+                      {value: 'SOURCE_SUMMARY', label: 'SOURCE_SUMMARY'},
+                      {value: 'COMPARISON', label: 'COMPARISON'},
+                      {value: 'SYNTHESIS', label: 'SYNTHESIS'},
+                    ]}
+                  />
+                  <Select
+                    size="small"
+                    style={{width: 112}}
+                    value={enrichedDetail.data.confidenceLevel}
+                    loading={updateMetadata.isPending}
+                    onChange={(nextConf) => updateMetadata.mutate({
+                      pageType: enrichedDetail.data!.pageType,
+                      confidenceLevel: nextConf,
+                    })}
+                    options={[
+                      {value: 'EXTRACTED', label: 'EXTRACTED'},
+                      {value: 'INFERRED', label: 'INFERRED'},
+                      {value: 'AMBIGUOUS', label: 'AMBIGUOUS'},
+                      {value: 'UNVERIFIED', label: 'UNVERIFIED'},
+                    ]}
+                  />
+                </Space>
+              )}
+              {enrichedDetail.data.securityWarnings.length > 0 && (
+                <Alert type="warning" showIcon title={enrichedDetail.data.securityWarnings[0]} />
+              )}
+              <div>
+                <Typography.Text strong style={{fontSize: 12}}>出链 [[wikilink]] ({enrichedDetail.data.wikilinks.length})</Typography.Text>
+                <div style={{marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4}}>
+                  {enrichedDetail.data.wikilinks.length === 0 ? (
+                    <Typography.Text type="secondary" style={{fontSize: 12}}>暂无出链</Typography.Text>
+                  ) : enrichedDetail.data.wikilinks.map((wl) => (
+                    wl.resolved && wl.targetPageId ? (
+                      <Link key={wl.targetSlug} to={`/knowledge/${kbId}/wiki/${wl.targetPageId}`}>
+                        <Tag color="blue" style={{margin: 0}}>[[{wl.label}]]</Tag>
+                      </Link>
+                    ) : (
+                      <Tag key={wl.targetSlug} color="red" style={{margin: 0}}>断链: [[{wl.targetSlug}]]</Tag>
+                    )
+                  ))}
+                </div>
+              </div>
+              <div>
+                <Typography.Text strong style={{fontSize: 12}}>反向引用 Backlinks ({enrichedDetail.data.backlinks.length})</Typography.Text>
+                <div style={{marginTop: 4, display: 'flex', flexDirection: 'column', gap: 4}}>
+                  {enrichedDetail.data.backlinks.length === 0 ? (
+                    <Typography.Text type="secondary" style={{fontSize: 12}}>暂无反向引用</Typography.Text>
+                  ) : enrichedDetail.data.backlinks.map((bl) => (
+                    <Link key={bl.pageId} to={`/knowledge/${kbId}/wiki/${bl.pageId}`} style={{fontSize: 12}}>
+                      ← {bl.title} ({bl.pageType})
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </Space>
+          </Card>
+        )}
         <Card title={t('sourcesTitle')} size="small">
           <List
             size="small"

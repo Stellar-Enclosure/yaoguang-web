@@ -96,6 +96,200 @@ export type WikiGraph = {
   truncated: boolean
 }
 
+export type WikiPageType = 'ENTITY' | 'TOPIC' | 'SOURCE_SUMMARY' | 'COMPARISON' | 'SYNTHESIS' | 'RULE'
+export type WikiConfidenceLevel = 'EXTRACTED' | 'INFERRED' | 'AMBIGUOUS' | 'UNVERIFIED'
+
+export type WikiCompileLog = {
+  id: string
+  operationType: string
+  sourceRevisionId: string | null
+  sourceSha256: string
+  compileMode: string
+  analysis: Record<string, unknown>
+  pagesCreated: number
+  pagesUpdated: number
+  pagesSkipped: number
+  summary: string
+  status: string
+  latencyMs: number
+  actor: string
+  createdAt: string
+}
+
+export type WikiKbMeta = {
+  id?: string
+  kbId: string
+  kbName?: string
+  purposeMarkdown: string
+  schemaMarkdown: string
+  indexMarkdown: string
+  overviewMarkdown: string
+  wikiLang: string
+  vectorSearchEnabled: boolean
+  contextTokenBudget: number
+  lastCompiledAt: string | null
+  lastLintedAt: string | null
+  recentLogs: WikiCompileLog[]
+}
+
+export type EnrichedWikiPageSummary = {
+  id: string
+  revisionId: string
+  slug: string
+  title: string
+  pageType: WikiPageType | string
+  confidenceLevel: WikiConfidenceLevel | string
+  publicationStatus: string | null
+  tags: string[]
+  sourceCount: number
+  wikilinkCount: number
+  backlinkCount: number
+  revision: number
+  updatedAt: string | null
+}
+
+export type EnrichedWikiPageDetail = {
+  pageId: string
+  revisionId: string
+  slug: string
+  title: string
+  pageType: WikiPageType | string
+  confidenceLevel: WikiConfidenceLevel | string
+  wikilinks: Array<{
+    targetSlug: string
+    label: string
+    resolved: boolean
+    targetPageId: string | null
+    targetTitle: string | null
+  }>
+  backlinks: Array<{
+    pageId: string
+    slug: string
+    title: string
+    pageType: string
+  }>
+  frontmatterMeta: Record<string, unknown>
+  securityWarnings: string[]
+}
+
+export type WikiIngestResult = {
+  status: string
+  compileMode: string
+  compiledSources?: number
+  pagesCreated: number
+  pagesUpdated: number
+  pagesSkipped: number
+  pages?: Array<{pageId: string; slug: string; title: string; pageType: string; action: string}>
+  analyses?: Array<Record<string, unknown>>
+  latencyMs: number
+}
+
+export type EnrichedGraphNode = {
+  id: string
+  slug: string
+  title: string
+  pageType: string
+  confidenceLevel: string
+  communityId: number
+  communityColor: string
+  degree: number
+  weightedDegree: number
+  orphan: boolean
+  bridgeHub: boolean
+  bridgedCommunities: number
+}
+
+export type EnrichedGraphEdge = {
+  source: string
+  target: string
+  weight: number
+  primarySignal: 'SOURCE_OVERLAP' | 'DIRECT_LINK' | 'ADAMIC_ADAR' | 'TYPE_AFFINITY' | string
+  signals: {
+    directLink: number
+    sourceOverlap: number
+    adamicAdar: number
+    typeAffinity: number
+  }
+}
+
+export type EnrichedGraphCommunity = {
+  communityId: number
+  color: string
+  coreNodeId: string
+  coreNodeTitle: string
+  memberCount: number
+  cohesion: number
+  sparse: boolean
+}
+
+export type EnrichedGraphInsight = {
+  category: string
+  title: string
+  description: string
+  score: number
+  nodeIds: string[]
+  suggestedAction: string[]
+}
+
+export type EnrichedWikiGraph = {
+  nodes: EnrichedGraphNode[]
+  edges: EnrichedGraphEdge[]
+  communities: EnrichedGraphCommunity[]
+  surprisingLinks: EnrichedGraphInsight[]
+  knowledgeGaps: EnrichedGraphInsight[]
+  bridgeHubs: EnrichedGraphInsight[]
+  truncated: boolean
+}
+
+export type WikiLintIssue = {
+  id: string
+  pageId: string | null
+  issueType: string
+  severity: 'HIGH' | 'MEDIUM' | 'LOW' | string
+  title: string
+  detail: string
+  targetSlug: string
+  status: 'OPEN' | 'RESOLVED' | 'IGNORED' | string
+  createdAt: string
+}
+
+export type WikiMultiStageQueryResponse = {
+  mode: string
+  vectorSearchEnabled: boolean
+  answer: string
+  citations: Array<{
+    refNumber: number
+    pageId: string
+    slug: string
+    title: string
+    pageType: string
+    confidenceLevel: string
+    score: number
+    viaGraphExpansion: boolean
+    snippet: string
+  }>
+  pipelineStats: {
+    lexicalSeeds: number
+    graphExpandedTotal: number
+    contextTokenBudget: number
+    budgetAllocation: string
+    usedWikiChars: number
+    latencyMs: number
+  }
+}
+
+export type WikiAgentBundle = {
+  kbId: string
+  kbName: string
+  markdown: string
+  originalBytes: number
+  finalBytes: number
+  lineCount: number
+  compactionStage: string
+  rulePageCount: number
+  publishedPageCount: number
+}
+
 const query = (values: Record<string, string | number | boolean | undefined>): string => {
   const params = new URLSearchParams()
   Object.entries(values).forEach(([name, value]) => {
@@ -163,4 +357,73 @@ export const wikiApi = {
       `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/graph${query({pageId, limit})}`,
       { signal },
     ),
+  /** LLM-Wiki Meta (purpose / schema / index / overview / logs) */
+  getMeta: (kbId: string, signal?: AbortSignal) =>
+    apiRequest<WikiKbMeta>(`${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/meta`, { signal }),
+  updateMeta: (kbId: string, body: Partial<Pick<WikiKbMeta, 'purposeMarkdown' | 'schemaMarkdown' | 'wikiLang' | 'vectorSearchEnabled' | 'contextTokenBudget'>>) =>
+    apiRequest<WikiKbMeta>(`${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/meta`, {
+      method: 'PUT',
+      body,
+    }),
+  enrichedPages: (
+    kbId: string,
+    filter: { pageType?: string; keyword?: string; includeDraft?: boolean } = {},
+    signal?: AbortSignal,
+  ) =>
+    apiRequest<{ items: EnrichedWikiPageSummary[]; total: number }>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/pages-enriched${query(filter)}`,
+      { signal },
+    ),
+  enrichedPageDetail: (kbId: string, pageId: string, signal?: AbortSignal) =>
+    apiRequest<EnrichedWikiPageDetail>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/pages/${encodeURIComponent(pageId)}/enriched`,
+      { signal },
+    ),
+  updatePageMetadata: (kbId: string, pageId: string, body: { pageType: string; confidenceLevel: string }) =>
+    apiRequest<EnrichedWikiPageDetail>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/pages/${encodeURIComponent(pageId)}/metadata`,
+      { method: 'PUT', body },
+    ),
+  ingest: (kbId: string, body: { sourceRevisionIds?: number[]; forceRecompile?: boolean; focusTopic?: string } = {}) =>
+    apiRequest<WikiIngestResult>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/ingest`,
+      { method: 'POST', body },
+    ),
+  enrichedGraph: (kbId: string, limit = 150, signal?: AbortSignal) =>
+    apiRequest<EnrichedWikiGraph>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/graph/enriched${query({ limit })}`,
+      { signal },
+    ),
+  listLintIssues: (kbId: string, status?: string, signal?: AbortSignal) =>
+    apiRequest<{ items: WikiLintIssue[]; total: number }>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/lint${query({ status })}`,
+      { signal },
+    ),
+  runLint: (kbId: string) =>
+    apiRequest<{ checkedPages: number; issuesFound: number; latencyMs: number; issues: WikiLintIssue[] }>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/lint/run`,
+      { method: 'POST', body: {} },
+    ),
+  updateLintIssue: (kbId: string, issueId: string, status: 'OPEN' | 'RESOLVED' | 'IGNORED') =>
+    apiRequest<{ id: string; status: string }>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/lint/${encodeURIComponent(issueId)}`,
+      { method: 'PUT', body: { status } },
+    ),
+  queryMultiStage: (kbId: string, body: { question: string; mode?: string; topK?: number }) =>
+    apiRequest<WikiMultiStageQueryResponse>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/query`,
+      { method: 'POST', body },
+    ),
+  synthesizeTurn: (kbId: string, body: { title?: string; question: string; answer: string; citedSlugs?: string[]; tags?: string[] }) =>
+    apiRequest<{ pageId: string; slug: string; title: string; pageType: string; confidenceLevel: string }>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/synthesize-turn`,
+      { method: 'POST', body },
+    ),
+  exportAgentBundle: (kbId: string, maxBytes = 25000, maxLines = 200, signal?: AbortSignal) =>
+    apiRequest<WikiAgentBundle>(
+      `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/agent-bundle${query({ maxBytes, maxLines })}`,
+      { signal },
+    ),
+  obsidianExportUrl: (kbId: string) =>
+    `${admin}/knowledge-bases/${encodeURIComponent(kbId)}/wiki/export-obsidian`,
 }

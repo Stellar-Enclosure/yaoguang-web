@@ -1,9 +1,10 @@
-import {useQuery} from '@tanstack/react-query'
+import {useMutation, useQuery} from '@tanstack/react-query'
 import {useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, Button, Card, Empty, Select, Space, Tag, Typography} from 'antd'
+import {Alert, Button, Card, Empty, Input, Segmented, Select, Space, Tag, Typography, message} from 'antd'
 import {useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {knowledgeApi, type KnowledgeAnswer, type KnowledgeCitation} from '../../api/knowledge'
+import {wikiApi, type WikiMultiStageQueryResponse} from '../../api/wiki'
 import {useAuth} from '../../auth/AuthContext'
 import {useCapability} from '../../app/capabilities'
 import {LoadingBlock, QueryFailure} from '../../components/QueryState'
@@ -78,6 +79,26 @@ export const KnowledgeAssistantPage = () => {
   const [activeSessionId, setActiveSessionId] = useState('session-1')
   const [selectedKbId, setSelectedKbId] = useState<string>()
   const [revoked, setRevoked] = useState(false)
+  const [retrievalMode, setRetrievalMode] = useState<'DOC_RAG' | 'WIKI_MULTI_STAGE'>('DOC_RAG')
+  const [wikiQuestion, setWikiQuestion] = useState('')
+  const [wikiTurns, setWikiTurns] = useState<Array<{id: string; question: string; response: WikiMultiStageQueryResponse}>>([])
+
+  const wikiQueryMutation = useMutation({
+    mutationFn: ({kbId, question}: {kbId: string; question: string}) =>
+      wikiApi.queryMultiStage(kbId, {question, mode: 'WIKI_HYBRID', topK: 6}),
+    onSuccess: (res, vars) => {
+      setWikiTurns((prev) => [...prev, {id: `wt-${Date.now()}`, question: vars.question, response: res}])
+      setWikiQuestion('')
+    },
+  })
+
+  const synthesizeMutation = useMutation({
+    mutationFn: ({kbId, question, answer, citedSlugs}: {kbId: string; question: string; answer: string; citedSlugs: string[]}) =>
+      wikiApi.synthesizeTurn(kbId, {question, answer, citedSlugs}),
+    onSuccess: (created) => {
+      void message.success(`已沉淀为综合 Wiki 页《${created.title}》`)
+    },
+  })
 
   if (!authorized || revoked) {
     return (
@@ -187,29 +208,122 @@ export const KnowledgeAssistantPage = () => {
           <Empty description={t('emptyKb')} />
         ) : (
           <>
-            {activeSession.turns.length > 0 && (
-              <Card size="small" title={t('transcriptTitle', {session: sessionTitle(activeSession)})}>
-                <Space orientation="vertical" size="small" style={{width: '100%'}}>
-                  {activeSession.turns.map((turn) => (
-                    <Card key={turn.id} size="small" type="inner" title={turn.question}>
-                      <Space wrap>
-                        <Tag>{turn.answer.outcome}</Tag>
-                        <Tag>{t('citationsCount', {count: turn.answer.citations.length})}</Tag>
+            <Space style={{justifyContent: 'space-between', width: '100%'}} wrap>
+              <Segmented
+                value={retrievalMode}
+                onChange={(val) => setRetrievalMode(val as 'DOC_RAG' | 'WIKI_MULTI_STAGE')}
+                options={[
+                  {value: 'DOC_RAG', label: '文档混合 RAG 问答'},
+                  {value: 'WIKI_MULTI_STAGE', label: 'LLM-Wiki 多阶段图谱检索'},
+                ]}
+              />
+            </Space>
+            {retrievalMode === 'WIKI_MULTI_STAGE' ? (
+              <Card size="small" title="LLM-Wiki 多阶段检索（分词 + 可选向量 + 2跳图谱扩展 + Token预算）">
+                <Space orientation="vertical" size="middle" style={{width: '100%'}}>
+                  <Space.Compact style={{width: '100%'}}>
+                    <Input
+                      placeholder="输入业务或技术问题，优先从已编译 Wiki 与图谱邻域检索..."
+                      value={wikiQuestion}
+                      onChange={(e) => setWikiQuestion(e.target.value)}
+                      onPressEnter={() => {
+                        if (wikiQuestion.trim()) {
+                          wikiQueryMutation.mutate({kbId: effectiveKbId, question: wikiQuestion.trim()})
+                        }
+                      }}
+                    />
+                    <Button
+                      type="primary"
+                      loading={wikiQueryMutation.isPending}
+                      disabled={!wikiQuestion.trim()}
+                      onClick={() => wikiQueryMutation.mutate({kbId: effectiveKbId, question: wikiQuestion.trim()})}
+                    >
+                      Wiki 检索问答
+                    </Button>
+                  </Space.Compact>
+                  {wikiQueryMutation.isError && (
+                    <Alert type="error" showIcon title={wikiQueryMutation.error instanceof Error ? wikiQueryMutation.error.message : '检索失败'} />
+                  )}
+                  {wikiTurns.map((turn) => (
+                    <Card
+                      key={turn.id}
+                      size="small"
+                      type="inner"
+                      title={turn.question}
+                      extra={(
+                        <Button
+                          size="small"
+                          loading={synthesizeMutation.isPending}
+                          onClick={() => synthesizeMutation.mutate({
+                            kbId: effectiveKbId,
+                            question: turn.question,
+                            answer: turn.response.answer,
+                            citedSlugs: turn.response.citations.map((c) => c.slug),
+                          })}
+                        >
+                          一键沉淀为 Wiki
+                        </Button>
+                      )}
+                    >
+                      <Space orientation="vertical" size="small" style={{width: '100%'}}>
+                        <Typography.Paragraph style={{whiteSpace: 'pre-wrap', marginBottom: 8}}>
+                          {turn.response.answer}
+                        </Typography.Paragraph>
+                        <Space wrap size={6}>
+                          <Tag color="blue">种子 {turn.response.pipelineStats.lexicalSeeds} → 图谱扩展 {turn.response.pipelineStats.graphExpandedTotal}</Tag>
+                          <Tag>{turn.response.pipelineStats.budgetAllocation}</Tag>
+                          <Tag>{turn.response.pipelineStats.latencyMs}ms</Tag>
+                        </Space>
+                        <Space wrap size={6}>
+                          {turn.response.citations.map((c) => (
+                            <Button
+                              key={c.pageId}
+                              size="small"
+                              onClick={() => {
+                                const targetPath = `/knowledge/${effectiveKbId}/wiki/${c.pageId}`
+                                if (embedded) {
+                                  requestNavigation('push', {path: targetPath, search: ''})
+                                } else {
+                                  navigate(targetPath)
+                                }
+                              }}
+                            >
+                              [{c.refNumber}] {c.title}{c.viaGraphExpansion ? ' · 图谱扩展' : ''}
+                            </Button>
+                          ))}
+                        </Space>
                       </Space>
                     </Card>
                   ))}
                 </Space>
               </Card>
+            ) : (
+              <>
+                {activeSession.turns.length > 0 && (
+                  <Card size="small" title={t('transcriptTitle', {session: sessionTitle(activeSession)})}>
+                    <Space orientation="vertical" size="small" style={{width: '100%'}}>
+                      {activeSession.turns.map((turn) => (
+                        <Card key={turn.id} size="small" type="inner" title={turn.question}>
+                          <Space wrap>
+                            <Tag>{turn.answer.outcome}</Tag>
+                            <Tag>{t('citationsCount', {count: turn.answer.citations.length})}</Tag>
+                          </Space>
+                        </Card>
+                      ))}
+                    </Space>
+                  </Card>
+                )}
+                <KnowledgeAnswerPanel
+                  kbId={effectiveKbId}
+                  sessionKey={activeSession.id}
+                  submitOnEnter
+                  cardTitle={t('panelTitle')}
+                  onAnswered={(command, answer) => handleAnswered(command.question, answer)}
+                  onForbidden={handleForbidden}
+                  onOpenWikiCitation={handleOpenWikiCitation}
+                />
+              </>
             )}
-            <KnowledgeAnswerPanel
-              kbId={effectiveKbId}
-              sessionKey={activeSession.id}
-              submitOnEnter
-              cardTitle={t('panelTitle')}
-              onAnswered={(command, answer) => handleAnswered(command.question, answer)}
-              onForbidden={handleForbidden}
-              onOpenWikiCitation={handleOpenWikiCitation}
-            />
           </>
         )}
       </Space>

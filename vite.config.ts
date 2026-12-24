@@ -1,40 +1,30 @@
-import { loadEnv } from 'vite'
-import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
-import { egonFaviconPlugin } from '@stellar-enclosure/stellar-enclosure-web-shared/vite-plugin'
+import { defineStellarViteConfig } from '@stellar-enclosure/stellar-enclosure-web-shared/vite-plugin'
+import { mergeConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
-export default defineConfig(({ mode }) => {
-  const configuredBase = loadEnv(mode, process.cwd(), 'VITE_').VITE_BASE_PATH ?? '/'
-  if (!configuredBase.startsWith('/') || configuredBase.startsWith('//')
-    || /[\\?#%]/.test(configuredBase) || Array.from(configuredBase).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127) || /\/{2,}/.test(configuredBase)
-    || configuredBase.split('/').some((segment) => segment === '.' || segment === '..')) {
-    throw new Error('Invalid VITE_BASE_PATH')
-  }
-  const basePath = configuredBase === '/' ? '/' : configuredBase.replace(/\/?$/, '/')
+const baseConfig = defineStellarViteConfig({
+  appCode: 'yaoguang',
+  port: 18145,
+  defaultBasePath: '/',
+  reactPlugin: react(),
+  testGlobals: true,
+  testExclude: ['e2e/**', 'node_modules/**', 'dist/**'],
+})
 
-  return {
-    base: basePath,
-    plugins: [react(), egonFaviconPlugin()],
-    resolve: {
-      dedupe: ["react", "react-dom", "react-i18next", "i18next", "antd", "@tanstack/react-query", "react-router-dom", "@ant-design/icons"],
-    },
-    server: {
-      host: '127.0.0.1',
-      port: 18145,
-      strictPort: true,
-    },
-    build: {
-      sourcemap: false,
-      chunkSizeWarningLimit: 900,
-    },
+export default defineConfig((env) =>
+  mergeConfig(baseConfig(env), {
     test: {
-      environment: 'jsdom',
-      fileParallelism: false,
-      setupFiles: './src/test/setup.ts',
-      exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
+      testTimeout: 30000,
+      hookTimeout: 30000,
+      server: {
+        deps: {
+          inline: ['@stellar-enclosure/stellar-enclosure-web-shared'],
+        },
+      },
       coverage: {
         reporter: ['text', 'html'],
       },
     },
-  }
-})
+  }),
+)

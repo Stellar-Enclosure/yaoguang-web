@@ -215,7 +215,7 @@ describe('tianshuI18n runtime integration', () => {
 
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(fetcher.mock.calls[0]![0]).toBe(
-      '/tianshu/api/v1/tianshu/i18n/runtime/pages?pageCodes=common,probe_page&locale=en-US&appCode=yaoguang',
+      '/tianshu/api/v1/tianshu/i18n/runtime/pages?pageCodes=common%2Cprobe_page&locale=en-US&appCode=yaoguang',
     )
 
     // Re-mounting within 30s hits the in-memory cache without another network call

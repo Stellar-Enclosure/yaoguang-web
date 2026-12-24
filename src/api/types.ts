@@ -319,7 +319,7 @@ export type DraftPolicy = {
   policyId: string
   policyType: string
   policyScope: string
-  policyContent: Record<string, any>
+  policyContent: Record<string, unknown>
   enabled: boolean
 }
 
